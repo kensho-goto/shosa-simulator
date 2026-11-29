@@ -40,6 +40,8 @@ async function hold(id, cond, ms = 15000) {
   if (phone) await p.mouse.up(); else await p.keyboard.up(KEY[id]);
 }
 await p.addInitScript(l => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l }; localStorage.setItem(k, JSON.stringify(d)); }, lang);
+// 公開ページの合言葉の画面を通る（合言葉そのものではなく、ページに書かれている目印の値を入れる）
+await p.addInitScript(() => { try { localStorage.setItem('shosa.member', 'c6ba94d4d25addaa53479c5f0b3044386e5ac9da7214fea34476dcbb27d9f3f5'); } catch (e) {} });
 await p.goto(url + (phone ? '?touch=1' : ''));
 await until(() => document.getElementById('loading').classList.contains('hide'), null, 60000);
 await W(1200); await shot('title');
