@@ -42,6 +42,8 @@ export class Sound {
       case 'boing': tone(330, 'sine', 0.005, 0.18, 0.5, 90); tone(500, 'triangle', 0.005, 0.05, 0.3, 180); break; // 珍事
       case 'whoosh': burst(0.3, 'bandpass', 1800, 1.2, 0.1, 0.06); break;
       case 'tick': tone(3000, 'square', 0.001, 0.03, 0.03); break;                          // 時計
+      case 'rin': tone(1560, 'sine', 0.003, 0.16, 2.6); tone(2350, 'sine', 0.003, 0.06, 1.8); tone(3900, 'sine', 0.002, 0.03, 0.9); break; // おりん
+      case 'slurp': { const n = this.noise(0.4); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.28); n.connect(f); this.env(f, t, 0.03, 0.22 * k, 0.28); n.start(t); n.stop(t + 0.4); break; } // ずるっ
     }
   }
 }

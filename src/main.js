@@ -1,7 +1,7 @@
 // 本体：読み込み → タイトル → 場面を進める → 結果。やり直し・保存・設定。
 import * as THREE from 'three';
 import { createRenderer, loadEnvironment, CameraRig } from './render.js';
-import { toonify, CartoonHead, LOOKS, outlineRenderer } from './toon.js';
+import { toonify, CartoonHead, LOOKS, outlineRenderer, sockify } from './toon.js';
 import { buildHouse, GENKAN } from './env.js';
 import { loadModels, Actor } from './actor.js';
 import { Prop, floorHeight, makeShoe, makeGift, makeBag, makeCup, makeSaucer, makeCloth, makeStain } from './props.js';
@@ -12,6 +12,7 @@ import { Sound } from './audio.js';
 import { Runner, Story, Abort, grade } from './story.js';
 import * as SAVE from './save.js';
 import { SCENE, STEPS, FINDS } from './sceneA.js';
+import { runParty, GAMES, T as PT, setLang, rankOf, VERDICT } from './party.js';
 
 const $ = id => document.getElementById(id);
 const data = SAVE.load();
@@ -32,6 +33,7 @@ const NAMES = { father: '父', mother: '母', partner: '美咲', player: 'あな
 let house, actors, props = {}, stains = [];
 let mode = 'loading', paused = false, curIndex = 0, curToken = null, pending = null;
 let hooks = [];
+let partyOn = false;   // 所作パーティーを遊んでいる
 
 // ---------------- 読み込み ----------------
 async function boot() {
@@ -71,6 +73,8 @@ function applyToon() {
   R.scene.add(sun, sun.target);
   for (const [k, a] of Object.entries(actors)) a.cartoon = new CartoonHead(a, LOOKS[k]);
   toonCache = toonify(R.scene);
+  // 家の中なので、みんな靴下（美咲さんはブーツなので、すねの下まで）
+  for (const [k, a] of Object.entries(actors)) sockify(a, { calf: k === 'partner' ? 0.22 : 0 });
   for (const p of Object.values(props)) if (p.mats) p.mats = p.mats.map(m => toonCache.get(m) || m);
   const fx = outlineRenderer(r);
   R.ao.enabled = false;
@@ -101,7 +105,7 @@ function loop(now) {
   rig.update(paused ? 0 : real);
   hud.update(real);
   if (input.hit('escape') && mode === 'play') togglePause();
-  if (input.hit('r') && mode === 'play' && !paused) retryStep();
+  if (input.hit('r') && mode === 'play' && !paused && !partyOn) retryStep();
   input.endFrame();
   R.render();
   window.__shosa.fps = 0.95 * (window.__shosa.fps || 60) + 0.05 / Math.max(real, 1e-3);
@@ -203,6 +207,8 @@ async function playFrom(index, opt = {}) {
     hud.chapter(`${SCENE.chapter}　${SCENE.title}`, st.title);
     hud.objective(''); hud.keys([]); hud.choices(null); hud.meter(false); hud.gauge(false); hud.clearSay(); for (const A of Object.values(actors)) { A.s.worry = 0; A.s.smile = 0; }
     try {
+      // 土間（玄関）にいる間は靴のまま、上がったら靴下
+      for (const [k, A] of Object.entries(actors)) if (A.sockOn) A.sockOn.value = st.id === 'A1' && (k === 'player' || k === 'partner') ? 0 : 1;
       STEPS[st.id].setup(ctx);
       await STEPS[st.id].run(ctx);
       story.done[st.id] = true;
@@ -218,6 +224,57 @@ async function playFrom(index, opt = {}) {
   if (only) { showResult(); return; }
   data.progress[SCENE.id] = SCENE.steps.length; SAVE.save(data);
   showResult();
+}
+// ---------------- 所作パーティー ----------------
+async function playParty() {
+  if (curToken) { pending = 'quit'; curToken.alive = false; runner.tick(0); }
+  await new Promise(r => setTimeout(r, 30));
+  pending = null;
+  mode = 'play'; paused = false; showScreen(null); hud.show(true); partyOn = true; document.body.classList.add('in-party');
+  fadeEl().style.opacity = 0; sfx.ensure();
+  hud.objective(''); hud.keys([]); hud.choices(null); hud.meter(false); hud.gauge(false); hud.clearSay();
+  const token = { alive: true }; curToken = token;
+  const ctx = makeCtx(token, 'party'); window.__shosa.ctx = ctx;
+  let res = null;
+  try {
+    res = await runParty(ctx, { lang: data.settings.lang, mark: (id, ok) => { const b = data.book[id] || (data.book[id] = { seen: 0, ok: 0 }); b.seen++; if (ok) b.ok++; SAVE.save(data); } });
+  } catch (e) {
+    if (!(e instanceof Abort)) console.error(e);
+  } finally { token.alive = false; ctx.cleanup(); partyOn = false; document.body.classList.remove('in-party'); $('party').hidden = true; document.body.classList.remove('partying'); }
+  if (pending === 'quit') { pending = null; return; }
+  if (res) showPartyEnd(res);
+}
+function showPartyEnd(res) {
+  mode = 'result'; hud.show(false);
+  const best = data.partyBest || 0, isBest = res.score > best;
+  data.partyBest = Math.max(best, res.score); SAVE.save(data);
+  $('peVerdict').textContent = PT(VERDICT(res.score));
+  $('peScore').textContent = res.score;
+  $('peRank').textContent = PT(rankOf(res.score));
+  const en = data.settings.lang !== 'ja';
+  $('peBest').textContent = isBest ? (en ? 'New best!' : '自己ベスト！') : (en ? `Best: ${best}` : `自己ベスト：${best}`);
+  // 今回で覚えた作法（まちがえたものを先に）
+  const seen = {}; for (const r of res.results) { seen[r.id] = seen[r.id] || { ok: 0, ng: 0 }; seen[r.id][r.ok ? 'ok' : 'ng']++; }
+  const ids = Object.keys(seen).sort((a, b) => seen[b].ng - seen[a].ng);
+  $('peLearned').innerHTML = `<small>${en ? 'What you learned' : '今回わかったこと'}</small>` + ids.slice(0, 4).map(id => { const g = GAMES.find(x => x.id === id); return `<p class="${seen[id].ng ? 'ng' : 'ok'}"><b>${PT(g.cue)}</b>${PT(g.fact)}</p>`; }).join('');
+  window.__shosa.result = { party: true, ...res };
+  showScreen('partyEnd');
+}
+function renderBook() {
+  const en = data.settings.lang !== 'ja';
+  $('bookList').innerHTML = GAMES.map((g, i) => {
+    const b = data.book[g.id];
+    if (!b) return `<div class="lock"><b>${String(i + 1).padStart(2, '0')}　？？？</b><p>${en ? 'Not met yet. Play to unlock.' : 'まだ出会っていない作法'}</p></div>`;
+    const w = g.word ? `<em><span lang="ja">${g.word.jp}</span> ${g.word.ro} — ${en ? g.word.en : (g.word.ja || g.word.en)}</em>` : '';
+    return `<div class="${b.ok ? 'got' : ''}"><b>${String(i + 1).padStart(2, '0')}　${PT(g.cue)}${b.ok ? '<i>✓</i>' : ''}</b><p>${PT(g.fact)}</p>${w}</div>`;
+  }).join('');
+}
+function applyLang() {
+  const l = data.settings.lang === 'ja' ? 'ja' : 'en';
+  setLang(l); document.documentElement.lang = l;
+  for (const el of document.querySelectorAll('[data-en]')) el.textContent = el.dataset[l] ?? el.dataset.en;
+  const n = GAMES.filter(g => data.book[g.id]).length;
+  const bc = $('bookCount'); if (bc) bc.textContent = l === 'en' ? `${n} / ${GAMES.length} manners collected` : `作法 ${n} / ${GAMES.length}`;
 }
 function resetStep(id) { delete story.tech[id]; delete story.care[id]; delete story.done[id]; }
 function retryStep() { if (!curToken) return; pending = 'retry'; paused = false; showScreen(null); curToken.alive = false; runner.tick(0); }
@@ -262,6 +319,7 @@ function showResult() {
 function showScreen(id) { for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id; }
 let backTo = 'title';
 function showTitle() {
+  applyLang();
   mode = 'title'; paused = false; hud.show(false); showScreen('title'); fadeEl().style.opacity = 0;
   if (actors) {
     STEPS.A6.setup(makeCtx({ alive: false }, 'title'));
@@ -280,6 +338,9 @@ function setupMenus() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     sfx.ensure();
     const a = b.dataset.act;
+    if (a === 'party') { goFull(); playParty(); }
+    if (a === 'book') { backTo = mode === 'result' ? 'partyEnd' : 'title'; renderBook(); showScreen('book'); }
+    if (a === 'lang') { data.settings.lang = data.settings.lang === 'ja' ? 'en' : 'ja'; SAVE.save(data); for (const el of document.querySelectorAll('[data-set="lang"]')) el.value = data.settings.lang; applyLang(); }
     if (a === 'story') { goFull(); playFrom(0); }
     if (a === 'rush') { goFull(); playFrom(SCENE.steps.findIndex(x => x.id === 'A6'), { only: true }); }
     if (a === 'select') { backTo = mode === 'result' ? 'result' : 'title'; renderSelect(); showScreen('select'); }
@@ -289,11 +350,12 @@ function setupMenus() {
     if (a === 'resume') togglePause();
     if (a === 'retryStep') retryStep();
     if (a === 'quit') quitToTitle();
+    if (a === 'back' && backTo === 'title') applyLang();
     if (a === 'again') { if (only) playFrom(SCENE.steps.findIndex(x => x.id === 'A6'), { only: true }); else playFrom(0); }
   });
   for (const el of document.querySelectorAll('[data-set]')) {
     const k = el.dataset.set; el.value = data.settings[k];
-    el.addEventListener('input', () => { data.settings[k] = el.type === 'range' ? +el.value : el.value; if (k === 'quality') data.settings.qualityChosen = true; SAVE.save(data); if (k === 'style') { location.reload(); return; } applySettings(); });
+    el.addEventListener('input', () => { data.settings[k] = el.type === 'range' ? +el.value : el.value; if (k === 'quality') data.settings.qualityChosen = true; SAVE.save(data); if (k === 'style') { location.reload(); return; } applySettings(); if (k === 'lang') applyLang(); });
   }
 }
 // スマホ：全画面と横向き（できる機種だけ）

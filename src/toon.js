@@ -167,3 +167,41 @@ export class CartoonHead {
 export function outlineRenderer(renderer) {
   return new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.07, 0.05, 0.04], defaultAlpha: 1, defaultKeepAlive: true });
 }
+
+// 家の中なので、靴を靴下に見せる（足首から下の色を靴下の色にぬる）。
+//  骨の重みで足（Foot・Toe）を見分ける。ブーツの人は、すねの下のほうも（ハイソックスに見える）。
+const SOCK = new THREE.Color('#d9d4ca');
+export function sockify(actor, { calf = 0 } = {}) {
+  const mats = new Set();
+  const U = actor.sockOn = { value: 1 };
+  actor.model.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const geo = o.geometry;
+    if (!geo.getAttribute('sock')) {
+      const bones = o.skeleton.bones.map(b => b.name);
+      const isFoot = bones.map(n => /_(Foot|Toe0)$/.test(n));
+      const isCalf = bones.map(n => /_Calf$/.test(n));
+      const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), pos = geo.getAttribute('position');
+      geo.computeBoundingBox(); const y0 = geo.boundingBox.min.y, y1 = geo.boundingBox.max.y;
+      const a = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        let f = 0, c = 0;
+        for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (isFoot[b]) f += w; if (isCalf[b]) c += w; }
+        const h = (pos.getY(i) - y0) / (y1 - y0 || 1);
+        a[i] = f > 0.5 || (calf && c > 0.6 && h < calf) ? 1 : 0;
+      }
+      geo.setAttribute('sock', new THREE.BufferAttribute(a, 1));
+    }
+    for (const m of [].concat(o.material)) if (m && m.isMeshToonMaterial) mats.add(m);
+  });
+  for (const m of mats) {
+    if (m.userData.sock) continue; m.userData.sock = true;
+    m.onBeforeCompile = sh => {
+      sh.uniforms.sockColor = { value: SOCK }; sh.uniforms.sockOn = U;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float sock;\nvarying float vSock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSock = sock;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSock;\nuniform vec3 sockColor;\nuniform float sockOn;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, sockColor, step(0.5, vSock) * sockOn);');
+    };
+    m.customProgramCacheKey = () => 'sock';
+    m.needsUpdate = true;
+  }
+}
