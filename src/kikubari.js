@@ -37,6 +37,8 @@ export const RUSH_FINDS = {
   overflow: { name: 'なみなみ', desc: '注ぎすぎて、お父さんのひざにお茶が。' },
   coldTea: { name: '淹れなおしましょうか', desc: 'お茶を冷ましたら、お母さんの肘が急須に当たった。' },
   numbDive: { name: '座卓へダイブ', desc: 'しびれが限界をこえ、顔から座卓へ。' },
+  caught: { name: '見られていた', desc: 'お父さんの目の前で、足をもぞもぞさせた。' },
+  earlyNod: { name: '食い気味のあいづち', desc: 'お父さんが話している最中に、うなずいてしまった。' },
   shojiHole: { name: '障子に穴', desc: '転がった物が、障子をつきやぶった。' },
   scrollFall: { name: '掛軸、落ちる', desc: '揺れが重なって、床の間の掛軸が落ちた。' },
   wigFly: { name: '秘密が宙を舞う', desc: 'お父さんの頭の上の黒いものが、飛んだ。' },
@@ -45,29 +47,30 @@ export const RUSH_FINDS = {
   kikubariOni: { name: '気配りの鬼', desc: 'お茶の間で、ひとつも取りこぼさなかった。' },
 };
 
-// お父さんの昔話（架空）。2つめ：あいづち aizuchi ／ 質問 poke（美咲につつかれる）。3つめ：答え
+// お父さんの昔話（架空）。2つめ：あいづち aizuchi ／ 質問 poke（美咲につつかれる）／ だまし feint。3つめ：答え
+//  aizuchi … 言い終わると、お父さんが「うん」と小さくうなずく。そこが、うなずく時
+//  feint   … 言いかけて、こちらを見たまま黙る（うなずかない）。ここでうなずくと「早とちり」。4つめが続き
 const TALK = [
   ['わしが若いころはな、', 0],
   ['毎朝、会社まで歩いて通ったもんだ。', 'aizuchi'],
-  ['片道、二時間だぞ。', 'aizuchi'],
+  ['片道、……', 'feint', null, ['二時間だぞ。', 'aizuchi']],
   ['高橋くんは、朝は強いほうかね？', 'poke', 'は、はい！ 朝は得意です！'],
   ['雨の日も、雪の日もな。', 'aizuchi'],
   ['それで、部長に言ってやったんだ。', 0],
   ['「わたしは、歩くのが仕事です」とな。', 'aizuchi'],
   ['……どういう意味か、わかるかね？', 'poke', '……深い、お言葉です！'],
   ['まあ、わしにもわからんのだが。', 'aizuchi'],
-  ['美咲が生まれた日もな、', 0],
-  ['病院まで歩いた。三時間だ。', 'aizuchi'],
+  ['美咲が生まれた日もな、……', 'feint', null, ['病院まで歩いた。三時間だ。', 'aizuchi']],
   ['高橋くんは、歩くのは好きかね？', 'poke', 'はい！ 一駅なら歩きます！'],
-  ['駅前の坂を知っとるかね。', 'aizuchi'],
-  ['あの坂を、毎日だ。', 'aizuchi'],
+  ['駅前に、坂があるだろう。', 'aizuchi'],
+  ['あの坂を、……', 'feint', null, ['毎日だ。', 'aizuchi']],
   ['今の若い者は、すぐ車に乗る。', 'aizuchi'],
   ['高橋くんは、車かね？', 'poke', 'い、いえ、自転車です！'],
   ['……まあ、いいだろう。', 'aizuchi'],
-  ['人生は、一歩ずつだ。', 'aizuchi'],
+  ['人生は、……', 'feint', null, ['一歩ずつだ。', 'aizuchi']],
   ['……で、何の話だったかな。', 'poke', '歩く、お話です！'],
   ['そうそう、歩く話だ。', 'aizuchi'],
-  ['とにかく、足腰は大事だぞ。', 'aizuchi'],
+  ['とにかく、……', 'feint', null, ['足腰は、大事だぞ。', 'aizuchi']],
   ['というわけでな。', 0],
 ];
 const AIZUCHI = ['なるほど！', 'さすがです！', 'へえ〜！', 'すごいですね！', 'はい、はい！', '勉強になります！'];
@@ -155,6 +158,9 @@ export async function rushTea(ctx) {
     t: 0, end: 0, li: 0, nextLine: 3.2, tasks: [], numb: 0.05, handled: 0, missed: 0, damage: 0, bill: {}, priceless: false,
     shake: 0, startle: 0, evT: [], timers: [], rollies: [], busy: null, tipped: {}, scrollDown: false, wigOff: false,
     nextDrink: 6, nextSip: 9, sweetsAt: [15, 36, 50], over: false, chained: 0, plateWith: 'mom',
+    // 読み合い：あいづちの「うん」・だまし・お父さんの目線
+    win: null, feintUntil: 0, queue: null, offCool: 0, early: 0, feints: 0,
+    gaze: 'you', gazeAt: null, nextAway: 9, awayUntil: 0, turnFeint: false, caught: 0, caughtCool: 0, lastMash: -9,
   };
   ctx.story.rush = S;
   const later = (sec, fn) => S.timers.push({ t: S.t + sec, fn });
@@ -163,10 +169,15 @@ export async function rushTea(ctx) {
   const hudEl = document.getElementById('hud');
   const root = document.createElement('div'); root.id = 'rush';
   root.innerHTML = `<div class="top"><span class="cap">お父さんの昔話</span><div class="bar"><i></i></div></div>
-    <div class="total"><small>被害</small><b>¥0</b></div><div class="layer"></div>`;
+    <div class="total"><small>被害</small><b>¥0</b></div><div class="layer"></div>
+    <div class="eye you"><svg viewBox="0 0 60 34"><path class="lid" d="M3 17 Q30 -6 57 17 Q30 40 3 17Z"/><circle class="iris" cx="30" cy="17" r="8"/><path class="shut" d="M5 18 Q30 32 55 18"/></svg><small>見ている</small></div>
+    <div class="task k-aizuchi nod"><svg viewBox="0 0 100 100"><circle class="edge" cx="50" cy="50" r="40"/><circle class="track" cx="50" cy="50" r="40"/></svg><b>うなずく</b><small>「うん」で</small></div>`;
   hudEl.appendChild(root); document.body.classList.add('rushing');
   const layer = root.querySelector('.layer'), barI = root.querySelector('.bar i'), totalB = root.querySelector('.total b');
   const touch = document.body.classList.contains('touch');
+  const eyeEl = root.querySelector('.eye'), nodEl = root.querySelector('.nod');
+  if (!touch) nodEl.insertAdjacentHTML('beforeend', '<kbd>1</kbd>');
+  nodEl.querySelector('svg').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); nodPress(); });
   const C40 = 2 * Math.PI * 40, C30 = 2 * Math.PI * 30;
   ctx.onAbort(() => { root.remove(); document.body.classList.remove('rushing'); });
   const proj = v => { const p = v.clone().project(ctx.R.camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, back: p.z > 1 }; };
@@ -186,7 +197,7 @@ export async function rushTea(ctx) {
 
   // ---------- 気配りの輪 ----------
   const anchors = {
-    aizuchi: () => father.headPos().add(V3(0.3, 0.12, 0)),
+    aizuchi: () => father.headPos().add(V3(-0.46, -0.1, 0)),
     poke: () => partner.headPos().add(V3(0.12, 0.22, 0)),
     sweets: () => K.sweets.position.clone().add(V3(0, 0.22, 0)),
     pour: () => cupOf('father').obj.getWorldPosition(V3()).add(V3(-0.16, 0.2, 0)),
@@ -236,6 +247,50 @@ export async function rushTea(ctx) {
     else if (f < POUR.good[0]) { pop('少なすぎ', anchors.pour(), 'ok'); }   // まだ足りない。もう一度押せる
   }
 
+  // ---------- あいづち（読む）：「うん」とうなずいた後だけ。黙っただけ・話している最中は早い ----------
+  function flash(el, cls) { el.classList.remove('ok', 'ng'); void el.offsetWidth; el.classList.add(cls); clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove(cls), 700); }
+  function nodPress() {
+    if (S.over) return;
+    if (S.win && !S.win.done) {
+      S.win.done = true; S.handled++; ctx.story.moodAdd(0.6); ctx.sfx.play('good', 0.7); flash(nodEl, 'ok');
+      player.gesture('nod', 0.8); ctx.say('player', AIZUCHI[(Math.random() * AIZUCHI.length) | 0], 1.2); father.s.smile = 0.3;
+      return;
+    }
+    player.gesture('nod', 0.6);
+    if (S.offCool > 0) return;                 // つづけて押しても、怒られるのは一度
+    S.offCool = 1.2; S.early++; S.missed++; flash(nodEl, 'ng'); ctx.sfx.play('awk', 0.6); ctx.story.moodAdd(-2);
+    father.s.smile = 0; father.s.worry = 0.5; later(1.2, () => { father.s.worry = 0; });
+    S.startle += 0.3;
+    // むっとして、湯のみを机にトン（重なるほど強く）
+    later(0.5, () => { father.reach('R', V3(-0.3, TY + 0.02, 3.98), 1); later(0.25, () => { jolt(0.25 + 0.07 * Math.min(S.early, 6), V3(-0.3, 0, 3.98)); father.reach('R', null); }); });
+    if (S.t < S.feintUntil) { S.feints++; ctx.find('feint'); pop('早とちり', anchors.aizuchi(), 'dmg'); later(0.2, () => ctx.say('father', '……まだ、途中だ。', 1.2)); }
+    else { ctx.find('earlyNod'); pop('食い気味', anchors.aizuchi(), 'dmg'); later(0.2, () => ctx.say('father', '……ん？ まだ話しとるぞ。', 1.3)); }
+  }
+  function aizuchiMiss() {
+    S.missed++; ctx.sfx.play('awk', 0.6); ctx.story.moodAdd(-2); flash(nodEl, 'ng');
+    father.s.smile = 0; father.s.worry = 0.5;
+    ctx.say('father', '……聞いとるかね？', 1.4);
+    father.reach('R', V3(-0.3, TY + 0.02, 3.98), 1);
+    later(0.35, () => { jolt(0.6, V3(-0.3, 0, 3.98)); event('tableBang', V3(-0.3, TY, 3.98)); father.reach('R', null); father.s.worry = 0; });
+  }
+  // ---------- お父さんの目線：見ている間に足をくずすと、見られる ----------
+  const AWAY = [V3(1.7, 1.0, 3.7), V3(-0.88, 1.2, 5.9), V3(1.6, 0.4, 5.0)];   // 障子の外・掛軸・床の間の花
+  function setGaze(g) {
+    S.gaze = g;
+    eyeEl.classList.toggle('you', g === 'you'); eyeEl.classList.toggle('away', g !== 'you');
+    eyeEl.querySelector('small').textContent = g === 'you' ? '見ている' : 'よそ見';
+  }
+  function caught() {
+    if (S.caughtCool > 0) return;
+    S.caughtCool = 2.2; S.caught++; S.missed++;
+    ctx.sfx.play('awk', 0.8); ctx.story.moodAdd(-3); S.startle += 0.45;
+    player.s.wobble = 0; player.s.lean = -0.15; later(0.6, () => { player.s.lean = 0; });
+    partner.s.worry = 1; later(1.6, () => { partner.s.worry = 0; });
+    pop('見られた', player.headPos().add(V3(0, 0.15, 0)), 'dmg big');
+    if (S.caught === 1) { ctx.find('caught'); ctx.say('father', '……足、くずしてもいいんだぞ？', 1.8); }
+    else { father.s.worry = 0.6; ctx.say('father', '…………。', 1.2); later(1.3, () => { father.s.worry = 0; }); }
+  }
+
   // ---------- それぞれの所作 ----------
   let pourT = 0;
   function startPour() { player.reach('R', K.teapot.position, 1); ctx.sfx.play('rustle', 0.4); pourT = 0; }
@@ -249,6 +304,8 @@ export async function rushTea(ctx) {
     if (T.count >= KINDS.sip.need) { remove(T, 'ok'); S.handled++; ctx.sfx.play('good', 0.7); mother.s.smile = 0.6; ctx.say('mother', 'お口に合ってよかったわ。', 1.4); }
   }
   function mashNumb() {
+    S.lastMash = S.t;
+    if (S.gaze === 'you') { caught(); return; }
     S.numb = Math.max(0, S.numb - 0.075); player.s.wobble = 0.6; ctx.sfx.play('rustle', 0.35);
     later(0.15, () => { player.s.wobble = 0; });
   }
@@ -382,12 +439,6 @@ export async function rushTea(ctx) {
   function miss(T) {
     remove(T, 'miss'); S.missed++; ctx.sfx.play('awk', 0.6); ctx.story.moodAdd(-2);
     const k = T.kind;
-    if (k === 'aizuchi') {
-      father.s.smile = 0; father.s.worry = 0.5;
-      ctx.say('father', '……聞いとるかね？', 1.4);
-      father.reach('R', V3(-0.3, TY + 0.02, 3.98), 1);
-      later(0.35, () => { jolt(0.6, V3(-0.3, 0, 3.98)); event('tableBang', V3(-0.3, TY, 3.98)); father.reach('R', null); father.s.worry = 0; });
-    }
     if (k === 'poke') {
       partner.s.worry = 1; ctx.say('partner', '（ちょっと……！）', 1.0);
       later(0.5, () => { jolt(0.85, V3(0.42, 0, 3.35)); event('partnerKick', V3(0.42, TY, 3.35)); ctx.sfx.play('bonk', 0.7); ctx.say('partner', 'あ、えっと、悠真さんは……そうなんです！', 1.6); });
@@ -449,7 +500,17 @@ export async function rushTea(ctx) {
   father.lookAt(player); mother.lookAt(player); partner.lookAt(father);
   ctx.hud.keys([]);
   ctx.objective('お父さんの昔話が終わるまで、<em>気配り</em>しつづける<br><small>' + (touch ? '出てきた輪を押す。「注ぐ」は押しっぱなしで、金色ではなす' : '出てきた輪をクリック（数字キーでも）。「注ぐ」は押しっぱなしで金色ではなす。足は Space 連打') + '</small>');
+  setGaze('you'); nodEl.style.opacity = 0; eyeEl.style.opacity = 0;
   await ctx.talk('mother', 'さあさあ、楽になさって。', 1.6);
+  // 美咲さんが、この家のくせを耳打ちしてくれる（ここで覚えたことが、あとで効く）
+  partner.lookAt(player);
+  ctx.objective('<em>うなずく</em>のは、お父さんが「うん」とうなずいてから<br><small>黙っただけでは、まだ話の途中</small>');
+  nodEl.style.opacity = 1;
+  await ctx.talk('partner', '（お父さん、話し終わると「うん」ってうなずくの。黙っただけの時は、まだ続くからね）', 3.6);
+  ctx.objective('<em>足をくずす</em>のは、お父さんが<em>よそ見</em>している間だけ<br><small>見られている時にもぞもぞすると……</small>');
+  eyeEl.style.opacity = 1;
+  await ctx.talk('partner', '（足は、お父さんがよそ見してる時に、こっそりね）', 2.8);
+  partner.lookAt(father);
   ctx.say('father', 'まあ、ゆっくりしていきなさい。', 1.6);
   await ctx.wait(1.2);
   ctx.objective('');
@@ -468,15 +529,43 @@ export async function rushTea(ctx) {
     if (S.over) return true;
 
     // 昔話
-    if (S.t >= S.nextLine && S.li < TALK.length) {
-      const [text, kind, ans] = TALK[S.li++];
-      const last = S.li === TALK.length;
-      ctx.say('father', text, 2.4);
-      if (kind === 'aizuchi') later(0.9, () => spawn('aizuchi'));
+    if (S.t >= S.nextLine && (S.queue || S.li < TALK.length)) {
+      const [text, kind, ans, rest] = S.queue || TALK[S.li++];
+      S.queue = null;
+      const last = S.li === TALK.length && !rest;
+      ctx.say('father', text, kind === 'feint' ? 2.0 : 2.4);
+      let gap = Math.max(2.0, 3.1 - S.t * 0.022);
+      if (kind === 'aizuchi') {
+        // 言い終わって「うん」とうなずく → うなずく時（1.5秒）
+        const life = Math.max(1.45, 1.85 - S.t * 0.006);
+        later(0.85, () => { if (S.over) return; father.gesture('nod', 0.6); pop('うん', father.headPos().add(V3(-0.12, 0.26, 0)), 'ok'); ctx.sfx.play('tick', 0.8); S.win = { until: S.t + life, done: false }; });
+        gap = Math.max(gap, 0.85 + life + 0.15);
+      }
+      if (kind === 'feint') {
+        // 言いかけて、黙ってこちらを見る（うなずかない）。少しして続きを話す
+        const hold = rnd(1.3, 1.8);
+        S.feintUntil = S.t + 0.5 + hold; S.queue = rest; gap = 0.5 + hold;
+      }
       if (kind === 'poke') later(0.7, () => { const T = spawn('poke', { answer: ans }); if (T) { partner.lookAt(player); partner.gesture('tilt', 0.8); ctx.sfx.play('whoosh', 0.4); } });
-      S.nextLine = S.t + Math.max(2.0, 3.1 - S.t * 0.022);
+      S.nextLine = S.t + gap;
       if (last) S.end = S.t + 2.6;
     }
+    if (S.win && !S.win.done && S.t >= S.win.until) { S.win.done = true; aizuchiMiss(); }
+    S.offCool = Math.max(0, S.offCool - dt); S.caughtCool = Math.max(0, S.caughtCool - dt);
+    // お父さんの目線（よそ見 → 戻る前に、首が少し動く ＝ 合図。ときどき戻るふり）
+    if (S.gaze === 'you' && S.t >= S.nextAway && !S.end) {
+      S.gazeAt = AWAY[(Math.random() * AWAY.length) | 0]; S.awayUntil = S.t + rnd(3.0, 4.4); setGaze('away');
+      S.turnFeint = S.t > 22 && Math.random() < 0.4;
+    } else if (S.gaze === 'away' && S.t >= S.awayUntil - 0.8) {
+      setGaze('turning'); ctx.sfx.play('rustle', 0.5);
+    } else if (S.gaze === 'turning' && S.t >= S.awayUntil) {
+      if (S.turnFeint) { S.turnFeint = false; S.awayUntil = S.t + 1.5; setGaze('away'); S.gazeAt = AWAY[(Math.random() * AWAY.length) | 0]; }
+      else { setGaze('you'); S.gazeAt = null; S.nextAway = S.t + rnd(5.5, 8.5); if (S.t - S.lastMash < 0.35) caught(); }
+    }
+    // 見る先を毎コマ決める（ほかの人が話しても、つられない）
+    if (S.gaze === 'turning') father.lookAt(S.gazeAt.clone().lerp(player.headPos(), 0.45), 1);
+    else father.lookAt(S.gaze === 'you' ? player : S.gazeAt, 1);
+    window.__shosa.cue = { at: performance.now(), kind: 'rush', win: !!(S.win && !S.win.done), feint: S.t < S.feintUntil, gaze: S.gaze };
     // お父さんが飲む → 空になる
     if (S.t >= S.nextDrink && !S.tasks.some(t => t.kind === 'pour')) {
       S.nextDrink = S.t + rnd(7, 10);
@@ -508,6 +597,9 @@ export async function rushTea(ctx) {
 
     // 輪の時間と位置
     const holdK = ctx.input;
+    if (holdK.hit('1')) nodPress();
+    { const s = proj(anchors.aizuchi()); nodEl.style.transform = `translate(${Math.min(innerWidth - 64, Math.max(64, s.x)).toFixed(1)}px, ${Math.min(innerHeight - 70, Math.max(84, s.y)).toFixed(1)}px)`; }
+    { const s = proj(father.headPos().add(V3(-0.05, 0.32, 0))); eyeEl.style.transform = `translate(${s.x.toFixed(1)}px, ${Math.max(70, s.y).toFixed(1)}px)`; }
     for (const [key, kind] of Object.entries(keyFor)) {
       const T = S.tasks.find(t => t.kind === kind); if (!T) continue;
       if (holdK.hit(key)) press(T);
@@ -561,6 +653,7 @@ export async function rushTea(ctx) {
 
   // ---------- 終わり：被害の明細 ----------
   for (const T of S.tasks.slice()) remove(T, 'ok');
+  nodEl.remove(); eyeEl.remove(); window.__shosa.cue = {};
   S.busy = null; stopPour(); focusGen++;
   ctx.shot(BASE.pos, BASE.look, { fov: BASE.fov, speed: 2.5 });
   for (let i = 0; i < 90 && S.rollies.some(R => !R.rest); i++) { await ctx.wait(1 / 30); for (const R of S.rollies) R.step(1 / 30, W); }

@@ -121,6 +121,7 @@ function makeCtx(token, step) {
     token, step, R, rig, hud, input, sfx, story, actors, props, house,
     get assist() { return data.settings.assist === '1'; },
     get easy() { return data.settings.controls !== 'pro'; },
+    get guide() { return data.settings.guide === 'on'; },
     until: cond => runner.until(token, cond),
     wait: sec => { let t = 0; return runner.until(token, dt => (t += dt) >= sec); },
     every(fn) { const h = { fn }; hooks.push(h); local.push(h); return () => { hooks = hooks.filter(x => x !== h); }; },
@@ -304,7 +305,7 @@ function goFull() {
 function applySettings() {
   const s = data.settings;
   document.body.classList.remove('sub-s', 'sub-m', 'sub-l'); document.body.classList.add('sub-' + s.subSize);
-  input.sens = s.sens; sfx.setVol(s.vol); input.easy = s.controls !== 'pro';
+  input.sens = s.sens; sfx.setVol(s.vol); input.easy = s.controls !== 'pro'; hud.guide = s.guide === 'on';
   if (R.quality !== s.quality) R.setQuality(s.quality);
 }
 function renderSelect() {
@@ -319,5 +320,5 @@ function renderZukan() {
   $('zukanList').innerHTML = Object.entries(FINDS).map(([id, f]) => data.finds[id] ? `<div>${f.name}<small>${f.desc}</small></div>` : `<div class="lock">？？？<small>まだ見つけていない</small></div>`).join('');
 }
 
-window.__shosa = { project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(R.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, story, get actors() { return actors; }, get props() { return props; }, get stains() { return stains; }, rig, R, data, playFrom, retryStep, get mode() { return mode; }, get step() { return SCENE.steps[curIndex]?.id; }, STEPS, SCENE };
+window.__shosa = { cue: {}, project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(R.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, story, get actors() { return actors; }, get props() { return props; }, get stains() { return stains; }, rig, R, data, playFrom, retryStep, get mode() { return mode; }, get step() { return SCENE.steps[curIndex]?.id; }, STEPS, SCENE };
 boot().catch(e => { console.error(e); $('loading').textContent = '読み込みに失敗しました。ページを読み込み直してください。'; });

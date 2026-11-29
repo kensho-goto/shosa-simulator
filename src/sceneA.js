@@ -35,6 +35,7 @@ export const FINDS = {
   ignoreSpill: { name: '見なかったことに', desc: 'こぼれたお茶を、そのままにした。全員が見ていた。' },
   partnerAnswer: { name: '代わりに答える恋人', desc: '黙っていたら、美咲さんが答えてくれた。' },
   interrupt: { name: '食い気味の決意', desc: 'お父さんがまだ話しているのに、言ってしまった。' },
+  feint: { name: '早とちり', desc: 'お父さんが黙っただけなのに、話しはじめてしまった。うなずくまでが話。' },
   eternal: { name: '永遠の沈黙', desc: '言うべき瞬間を、見送りつづけた。時計の音だけが聞こえる。' },
   showa: { name: '昭和のドラマ', desc: '「娘さんをください」。お父さんは、少し笑った。' },
   numbSink: { name: 'しびれて戻る', desc: '立ちかけて、すとんと座り直した。' },
@@ -113,7 +114,7 @@ export const STEPS = {
       await ctx.talk('mother', 'いらっしゃい。遠いところ、よく来てくれたわね。', 2.6);
       ctx.objective('お母さんに<em>お辞儀</em>であいさつする<br><small>相手が頭を下げはじめたら合わせる</small>');
       // 少しだけ前に出られる（近づきすぎると…）
-      if (ctx.easy) ctx.objective('お母さんに<em>お辞儀</em>であいさつする<br><small>押している間さがる。金色ではなす。深すぎると……</small>');
+      if (ctx.easy) ctx.objective('お母さんに<em>お辞儀</em>であいさつする<br><small>' + (ctx.guide ? '押している間さがる。金色ではなす。深すぎると……' : '押している間さがる。お母さんと同じ深さで、はなす。深すぎると……') + '</small>');
       const stopMove = ctx.every(dt => {
         const m = ctx.input.move; if (!m.y || ctx.easy) return;
         player.pos.z = THREE.MathUtils.clamp(player.pos.z + m.y * 0.5 * dt, -1.1, -0.12);
@@ -634,17 +635,25 @@ export const STEPS = {
       ctx.objective('お父さんの話が<em>終わってから</em>、結婚の意思を伝える');
       const list = [{ text: '「美咲さんと、結婚させていただきたいと思っています」' }, { text: '「美咲さんと結婚します。どうか、認めてください」' }, { text: '「娘さんを、ください！」' }];
       // お父さんの話（間がある）
-      const script = [[0.6, '……', 1.6], [2.6, '今日は、わざわざ遠いところを、ありがとう。', 2.6], [7.0, '……まあ、なんだ。', 1.6], [10.4, '美咲から、話があるとは聞いてるんだけどね。', 2.8]];
-      const OPEN = 13.6;
+      // 6.0〜7.8 は「だまし」：湯のみを置いてこちらを見るが、まだ話は終わっていない（うなずかない）。
+      // 本当の切れ目は、お父さんが「うん」と小さくうなずいたとき（お茶の間でも同じくせ）
+      const script = [[0.6, '……', 1.6], [2.6, '今日は、わざわざ遠いところを、ありがとう。', 2.6], [8.0, '……まあ、なんだ。', 1.6], [10.8, '美咲から、話があるとは聞いてるんだけどね。', 2.8]];
+      const OPEN = 14.4, FEINT = [6.0, 7.9];
+      let feintOn = false, nodded = false;
       let tickT = 0, helped = false, si = 0, speaking = false, speakEnd = 0;
-      if (ctx.easy) ctx.objective('お父さんの話が<em>終わってから</em>、言葉を押す<br><small>ゲージの金色が「話の切れ目」。早いと食い気味、遅いと沈黙</small>');
+      if (ctx.easy) ctx.objective('お父さんの話が<em>終わってから</em>、言葉を押す<br><small>' + (ctx.guide ? 'ゲージの金色が「話の切れ目」。早いと食い気味、遅いと沈黙' : 'お父さんは、話し終わると「うん」とうなずく。黙っただけでは、まだ終わっていない') + '</small>');
       const c = await choose(ctx, {
         list, extraKeys: [['', '待つ＝何も押さない']],
         onFrame: (dt, t) => {
-          if (ctx.easy) ctx.hud.gauge(true, { value: t / 24, good: [OPEN / 24, (OPEN + 4.5) / 24], best: [(OPEN + 0.4) / 24, (OPEN + 2.6) / 24], danger: [(OPEN + 8.5) / 24, 1], cap: '話の切れ目' });
+          if (ctx.easy && ctx.guide) ctx.hud.gauge(true, { value: t / 24, good: [OPEN / 24, (OPEN + 4.5) / 24], best: [(OPEN + 0.4) / 24, (OPEN + 2.6) / 24], danger: [(OPEN + 8.5) / 24, 1], cap: '話の切れ目' });
           while (si < script.length && t >= script[si][0]) { const [, txt, d] = script[si]; ctx.say('father', txt, d); speaking = true; speakEnd = script[si][0] + d; si++; }
           if (speaking && t >= speakEnd) speaking = false;
-          if (t > 12.6 && !father._looked) { father._looked = true; father.lookAt(player); }
+          // だまし：湯のみを置いて、こちらを見る（でも、うなずかない）
+          if (t >= FEINT[0] && !feintOn) { feintOn = true; ctx.sfx.play('set', 0.5); father.lookAt(player); }
+          if (t >= FEINT[1] && feintOn && !father._back) { father._back = true; father.lookAt(ctx.props.cup_father.obj, 0.6); }
+          // 本当の切れ目：「うん」とうなずいて、こちらを見る
+          if (t > OPEN && !nodded) { nodded = true; father.lookAt(player); father.gesture('nod', 0.7); ctx.say('father', 'うん。', 1.0); }
+          window.__shosa.cue = { at: performance.now(), kind: 'silence', ok: t > OPEN + 0.2 && t < OPEN + 4, feint: t >= FEINT[0] && t < FEINT[1] };
           if (t > OPEN) {
             const w = t - OPEN;
             tickT -= dt; if (tickT <= 0) { ctx.sfx.play('tick', 0.4 + Math.min(1.6, w * 0.25)); tickT = 1; }
@@ -654,7 +663,7 @@ export const STEPS = {
           return false;
         },
       });
-      father._looked = false; ctx.hud.gauge(false);
+      father._back = false; ctx.hud.gauge(false);
       const t = c.t;
       let timing = 1, interrupted = false;
       if (t < OPEN) {
@@ -662,6 +671,7 @@ export const STEPS = {
         const inSentence = script.some(([s, , d]) => t >= s && t <= s + d);
         ctx.cutTalk();
         if (inSentence) { ctx.find('interrupt'); timing = 0.3; father.gesture('flinch'); ctx.story.moodAdd(-5); }
+        else if (t >= FEINT[0] && t < FEINT[1] + 0.1) { ctx.find('feint'); timing = 0.45; father.gesture('tilt'); ctx.story.moodAdd(-3); if (ctx.easy) judge(ctx, 'funny', '早とちり'); }
         else { timing = 0.6; ctx.story.moodAdd(-2); }
       } else {
         const w = t - OPEN;
@@ -818,7 +828,7 @@ async function fall(ctx, p, sec = 3) {
 async function easyShoes(ctx) {
   const { player, partner, mother } = ctx.actors;
   const { shoeL, shoeR } = ctx.props;
-  ctx.objective('靴の<em>つま先が戸のほう</em>を向いた瞬間に押す<br><small>2足とも。金色が真正面</small>');
+  ctx.objective('靴の<em>つま先が戸のほう</em>を向いた瞬間に押す<br><small>' + (ctx.guide ? '2足とも。金色が真正面' : '2足とも。美咲さんの靴と同じ向きで') + '</small>');
   player.lookAt(V3(-0.2, G, -0.3));
   let score = 0, flew = false, backward = 0, bad = 0;
   const spots = [[shoeL, -0.42], [shoeR, -0.3]];
@@ -832,7 +842,7 @@ async function easyShoes(ctx) {
     let yaw = PI;
     const r = await tap(ctx, {
       cap: `${i + 1}足目　つま先を戸のほうへ`, key: '押す＝この向きで置く', speed: 0.36 + i * 0.12, phase: 0.2 + i * 0.5,
-      good: [0.4, 0.6], best: [0.46, 0.54], timeout: 7, stamp: false,
+      good: [0.4, 0.6], best: [0.46, 0.54], timeout: 7, stamp: false, wobble: 0.1 + i * 0.05,
       onValue: (v, t) => { yaw = PI + (v - 0.5) * 2 * PI; sh.obj.rotation.set(0, yaw, 0); sh.pos.copy(hold); sh.pos.y += Math.sin(t * 9) * 0.004; },
     });
     player.reach('R', null); player.reach('L', null);
@@ -875,7 +885,9 @@ async function easyShoes(ctx) {
 async function easyEnter(ctx) {
   const { player, partner, father, mother } = ctx.actors;
   const H = ctx.house;
-  ctx.objective('<em>敷居</em>と<em>畳のふち</em>の手前で押して、またぐ<br><small>歩くのは自動。金色で押す</small>');
+  ctx.objective('<em>敷居</em>と<em>畳のふち</em>の手前で押して、またぐ<br><small>' + (ctx.guide ? '歩くのは自動。金色で押す' : '歩くのは自動。足元を見て、ふむ一歩手前で押す') + '</small>');
+  // 目安なし：足元が見えるよう、うしろの高いところから見おろす
+  if (!ctx.guide) ctx.rig.followActor(player, [0.12, 2.05, -0.95], [0, 0, 0.95], { fov: 50 });
   const pts = [player.pos.clone().setY(0), V3(-0.1, 0, 2.3), V3(SEAT.playerFront.x, 0, SEAT.playerFront.z)];
   const seg = []; let total = 0;
   for (let i = 1; i < pts.length; i++) { const L = pts[i].distanceTo(pts[i - 1]); seg.push([pts[i - 1], pts[i], total, L]); total += L; }
@@ -914,7 +926,8 @@ async function easyEnter(ctx) {
     player.s.speed = s < total ? speed : 0;
     if (h) {
       const d = h.s - s, v = clamp01(1 - d / WIN);
-      ctx.hud.gauge(d < WIN + 0.3, { value: v, good: [0.7, 0.94], best: [0.79, 0.9], cap: h.kind === 'thr' ? '敷居をまたぐ' : '畳のふちをまたぐ' });
+      window.__shosa.cue = { at: performance.now(), kind: 'enter', v: d < WIN ? v : 0, good: [0.7, 0.94], best: [0.79, 0.9] };
+      ctx.hud.gauge(ctx.guide && d < WIN + 0.3, { value: v, good: [0.7, 0.94], best: [0.79, 0.9], cap: h.kind === 'thr' ? '敷居をまたぐ' : '畳のふちをまたぐ' });
       if (hop === 0 && !tried && d < WIN && ctx.input.actHit) {
         tried = true;
         const g = v >= 0.79 && v <= 0.9 ? 'best' : v >= 0.7 && v <= 0.94 ? 'good' : 'bad';
@@ -946,7 +959,7 @@ async function easyCushion(ctx) {
   let t = 0;
   const r = await charge(ctx, {
     cap: 'ひざで進む', key: '押している間 ひざで進む（座布団の上ではなす）', rate: 0.36,
-    good: [vSeat - 0.08, vSeat + 0.08], best: [vSeat - 0.03, vSeat + 0.03], danger: [0.86, 1], keep: true, stamp: false,
+    good: [vSeat - 0.08, vSeat + 0.08], best: [vSeat - 0.03, vSeat + 0.03], danger: [0.86, 1], keep: true, stamp: false, needle: false,
     onValue: (v, held) => {
       t += held ? 0.016 : 0;
       player.pos.z = z0 + v * span;
@@ -976,18 +989,21 @@ async function easyGift(ctx, lines) {
   const { player, father, mother } = ctx.actors;
   const { gift, bag } = ctx.props;
   const out = { handed: false, placed: false, dropped: 0, line: 0, hovered: false };
-  ctx.objective('箱が回る。<em>のしの文字がお父さんに読める向き</em>で押す');
+  ctx.objective('箱が回る。<em>のしの文字がお父さんに読める向き</em>で押す' + (ctx.guide ? '' : '<br><small>いまはお父さんの目から見ている。字がまっすぐ読めたら押す</small>'));
   const hold = V3(SEAT.player.x, 0.42, 3.1);
   const from = gift.pos.clone();
   ctx.sfx.play('rustle', 0.5);
   await ctx.tween(0.5, u => { gift.pos.lerpVectors(from, hold, u); gift.obj.rotation.set((PI / 2.6) * (1 - u), PI, 0); });
   const hands = () => { player.reach('R', gift.pos.clone().add(V3(-0.13, 0.02, 0)), 1); player.reach('L', gift.pos.clone().add(V3(0.13, 0.02, 0)), 1); };
   const stopHands = ctx.every(hands);
+  // 目安なし：お父さんの目の高さから箱を見る（字がまっすぐ読めたら、お父さんにも読める向き）
+  if (!ctx.guide) ctx.shot([hold.x - 0.38, 0.92, hold.z + 0.82], [hold.x, hold.y + 0.02, hold.z], { fov: 42, speed: 4 });
   const r = await tap(ctx, {
-    cap: 'のしを、お父さんへ向ける', key: '押す＝この向きで止める', speed: 0.34, phase: 0.1,
+    cap: 'のしを、お父さんへ向ける', key: '押す＝この向きで止める', speed: 0.34, phase: 0.1, wobble: 0.12,
     good: [0.42, 0.58], best: [0.47, 0.53], timeout: 9, stamp: false,
     onValue: (v, t) => { gift.obj.rotation.set(0, (v - 0.5) * 2 * PI, 0); gift.pos.copy(hold); gift.pos.y += Math.sin(t * 7) * 0.003; },
   });
+  if (!ctx.guide) ctx.shot([-1.5, 1.45, 2.2], [-0.2, 0.36, 3.6], { fov: 52, speed: 3 });
   if (r.grade === 'none') gift.obj.rotation.y = PI;
   const err = Math.abs(Math.atan2(Math.sin(gift.obj.rotation.y), Math.cos(gift.obj.rotation.y)));
   if (err > 2.4) judge(ctx, 'funny', '逆さ'); else if (r.grade !== 'none') judge(ctx, r.grade);
@@ -1003,7 +1019,7 @@ async function easyGift(ctx, lines) {
   const vHand = (zHand - zA) / (zMax - zA);
   gift.held = true;
   const g = await charge(ctx, {
-    cap: '差し出す', key: '押している間 差し出す（お父さんの手ではなす）', rate: 0.42, keep: true, stamp: false,
+    cap: '差し出す', key: '押している間 差し出す（お父さんの手ではなす）', rate: 0.42, keep: true, stamp: false, needle: false,
     good: [vHand - 0.09, vHand + 0.07], best: [vHand - 0.04, vHand + 0.03], danger: [0.92, 1],
     onValue: (v) => { gift.pos.set(hold.x, THREE.MathUtils.lerp(hold.y, HANDOFF.y, Math.min(1, v * 1.5)), zA + v * (zMax - zA)); player.s.lean = v * 0.5; },
   });
