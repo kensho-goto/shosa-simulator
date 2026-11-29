@@ -24,12 +24,14 @@ const hasVerb = id => until(i => (window.__shosa.gk?.verbs || []).includes(i), i
 // ボタンを押す（スマホは指、PCはキー）
 const KEY = { bow: ' ', walk: ' ', rotL: 'q', rotR: 'e' };
 async function tap(id) {
+  await until(() => !window.__shosa.gk?.reacting, null, 20000);
   await hasVerb(id);
   if (phone) { await p.tap(`#gk .vb[data-id="${id}"]`); }
   else { const i = (await verbs()).indexOf(id); const keys = await ev(() => [...document.querySelectorAll('#gk .vb kbd')].map(k => k.textContent)); await p.keyboard.press(keys[i] === 'Space' ? ' ' : keys[i].toLowerCase()); }
   await W(120);
 }
 async function hold(id, cond, ms = 15000) {
+  await until(() => !window.__shosa.gk?.reacting, null, 20000);
   await hasVerb(id);
   let box = null;
   if (phone) { box = await p.locator(`#gk .vb[data-id="${id}"]`).boundingBox(); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); }
@@ -42,6 +44,8 @@ await p.goto(url + (phone ? '?touch=1' : ''));
 await until(() => document.getElementById('loading').classList.contains('hide'), null, 60000);
 await W(1200); await shot('title');
 await p.click('[data-act=genkan]');
+// 叱られた瞬間を撮る（REACT=1）
+if (process.env.REACT === '1') { let was = false, k = 0; const tick = async () => { try { const r = await ev(() => !!window.__shosa.gk?.reacting); if (r && !was) { await W(700); await p.screenshot({ path: `${out}/react-${++k}.jpg`, quality: 80 }); } was = r; } catch (_) { return; } setTimeout(tick, 120); }; tick(); }
 await until(() => window.__shosa.gk?.phase === 'doma');
 await hasVerb('bow'); await W(300); await shot('doma');
 if (skill === 'good') {

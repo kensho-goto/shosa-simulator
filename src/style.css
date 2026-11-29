@@ -470,3 +470,14 @@ body.touch #gk .gk-goal{left:72px}
 @media (max-height:460px){#geScore b{font-size:40px}#geList{max-height:calc(100vh - 170px);grid-template-columns:1fr 1fr}#geList .v{font-size:13px}#geList .w{font-size:11px}#genkanEnd h2{font-size:20px}}
 #geList div{text-align:left}
 body.touch #gk .vb kbd{display:none}
+/* 叱られる：集中線と、画面いっぱいの叫び */
+#gk .gk-shout{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14vh;opacity:0;pointer-events:none}
+#gk .gk-shout::before{content:"";position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(20,8,4,.0) 0deg 3.2deg,rgba(20,8,4,.78) 3.6deg 4.4deg,rgba(20,8,4,0) 4.8deg 9deg);-webkit-mask:radial-gradient(ellipse 34% 38% at 50% 45%,transparent 55%,#000 82%);mask:radial-gradient(ellipse 34% 38% at 50% 45%,transparent 55%,#000 82%)}
+#gk .gk-shout.joy::before{background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(255,236,150,0) 0deg 4deg,rgba(255,236,150,.7) 4.4deg 5.4deg,rgba(255,236,150,0) 5.8deg 11deg)}
+#gk .gk-shout.show{opacity:1;animation:gkshake .09s linear 6}
+#gk .gk-shout b{position:relative;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(46px,9vw,124px);line-height:1.05;text-align:center;max-width:92vw;color:#ff3b26;-webkit-text-stroke:16px #2a1608;paint-order:stroke fill;filter:drop-shadow(0 8px 0 #2a1608);transform:rotate(-5deg);animation:gkshout .3s cubic-bezier(.2,1.9,.4,1)}
+#gk .gk-shout.joy b{color:var(--yellow)}
+@keyframes gkshout{from{transform:rotate(-5deg) scale(3);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@keyframes gkshake{0%{transform:translate(0,0)}25%{transform:translate(6px,-4px)}50%{transform:translate(-5px,3px)}75%{transform:translate(4px,5px)}100%{transform:translate(0,0)}}
+body.gk-react #gk .gk-verbs,body.gk-react #gk .gk-goal,body.gk-react #subtitle{visibility:hidden}
+@media (max-height:460px){#gk .gk-shout b{font-size:48px;-webkit-text-stroke:10px #2a1608}}
