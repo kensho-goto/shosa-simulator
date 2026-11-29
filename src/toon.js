@@ -157,9 +157,10 @@ export class CartoonHead {
       e.g.scale.y = squash;
     }
     const worry = F.worry, smile = F.smile;
-    for (const b of this.brows) { b.m.rotation.z = Math.PI / 2 - b.x * worry * 0.5 + b.x * smile * 0.1; b.m.position.y = 0.066 + worry * 0.008 + smile * 0.004; }
+    const anger = actor.s.anger || 0;   // 怒り：眉の内側を下げる
+    for (const b of this.brows) { b.m.rotation.z = Math.PI / 2 - b.x * worry * 0.5 * (1 - anger) + b.x * smile * 0.1 + b.x * anger * 0.75; b.m.position.y = 0.066 + worry * 0.008 * (1 - anger) + smile * 0.004 - anger * 0.006; }
     const jaw = F.jaw;
-    this.mouth.scale.set(1 + smile * 0.7 - jaw * 0.15 - worry * 0.35, 0.16 + jaw * 1.4 + worry * 0.55 + smile * 0.3, 0.45);
+    this.mouth.scale.set(1 + smile * 0.7 - jaw * 0.15 - worry * 0.35 * (1 - anger) + anger * 0.5, 0.16 + jaw * 1.4 + worry * 0.55 + smile * 0.3 + anger * 0.6, 0.45);
   }
 }
 
