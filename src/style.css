@@ -336,3 +336,94 @@ body.toon .tb.on{background:var(--yellow);border-color:var(--edge);transform:tra
 body.touch #rush .task svg{left:-54px;top:-54px;width:108px;height:108px}
 @media (max-height:500px){#rush .top{top:8px}#rush .top .cap{font-size:14px}#rush .total b{font-size:30px}#rush .task b{font-size:19px}#rush .sum h3{font-size:34px}#rush .sum li{font-size:16px}#rush .sum p{font-size:17px}#rush .sum .tt b{font-size:32px}}
 @media (max-height:460px){#title nav button{padding:3px 0}#title nav button span{font-size:11px}#title nav button[data-act=story] span{display:none}body.toon .logo h1{margin:4px 0 10px}}
+
+/* ===== 所作パーティー（外国の人向け）=====
+   囲みの箱は使わない。ふち文字と、物の上に浮かぶ札だけ。 */
+body.in-party #mood,body.in-party #chapter,body.in-party #objective,body.in-party #keys,body.in-party #toast{display:none}
+body.in-party .story-only{display:none}
+#party{position:fixed;inset:0;pointer-events:none;z-index:3;--edge:#2a1608;--yellow:#ffd23a;--orange:#ff8a1e;font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;font-weight:800;color:#fff}
+#party .pt-lives{position:absolute;left:24px;top:18px;display:flex;align-items:flex-end;gap:7px}
+#party .pt-lives small{display:block;width:100%;position:absolute;top:-2px;left:0;font-size:12px;letter-spacing:.12em;-webkit-text-stroke:4px var(--edge);paint-order:stroke fill;white-space:nowrap}
+#party .pt-lives i{display:block;margin-top:22px;width:26px;height:22px;background:#6f9a7e;border:3px solid var(--edge);border-top-width:4px;border-radius:2px 2px 12px 12px;box-shadow:inset 0 5px 0 #a8c86a;transition:transform .35s,opacity .35s}
+#party .pt-lives i.lost{background:#5b4a3a;box-shadow:none;opacity:.45;transform:rotate(100deg) translate(4px,-6px)}
+#party .pt-score{position:absolute;right:26px;top:10px;text-align:right;line-height:1}
+#party .pt-score b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:54px;color:var(--yellow);-webkit-text-stroke:9px var(--edge);paint-order:stroke fill}
+#party .pt-score small{display:block;font-size:13px;letter-spacing:.14em;-webkit-text-stroke:4px var(--edge);paint-order:stroke fill}
+/* 大きな合図 → 上へ小さく */
+#party .pt-cue{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;width:min(92vw,1000px);opacity:0}
+#party .pt-cue.show{animation:ptcue .45s cubic-bezier(.2,1.6,.4,1) forwards}
+#party .pt-cue b{display:inline-block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(46px,9vw,120px);line-height:1.05;letter-spacing:.02em;color:var(--yellow);-webkit-text-stroke:14px var(--edge);paint-order:stroke fill;filter:drop-shadow(0 7px 0 var(--edge));transform:rotate(-4deg)}
+#party .pt-cue p{margin:14px 0 0;font-size:clamp(17px,2.2vw,26px);-webkit-text-stroke:7px var(--edge);paint-order:stroke fill}
+#party .pt-cue.mini{top:16px;transform:translate(-50%,0);opacity:1;animation:none;transition:top .35s}
+#party .pt-cue.mini b{font-size:clamp(26px,3.6vw,44px);-webkit-text-stroke:9px var(--edge);filter:drop-shadow(0 4px 0 var(--edge))}
+#party .pt-cue.mini p{margin-top:4px;font-size:clamp(14px,1.6vw,19px);-webkit-text-stroke:5px var(--edge)}
+@keyframes ptcue{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+/* 物の上の札 */
+#party .pt-picks .pk{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:none;border:0;padding:6px 8px 22px;font:inherit;font-size:clamp(18px,2.3vw,28px);color:#fff;-webkit-text-stroke:7px var(--edge);paint-order:stroke fill;white-space:nowrap;touch-action:manipulation;transition:transform .12s,color .12s}
+#party .pt-picks .pk::after{content:"";position:absolute;left:50%;bottom:4px;width:0;height:0;margin-left:-9px;border:9px solid transparent;border-top:13px solid var(--yellow);filter:drop-shadow(0 0 0 var(--edge)) drop-shadow(1px 2px 0 var(--edge))}
+#party .pt-picks .pk kbd{border:0;background:var(--yellow);color:var(--edge);-webkit-text-stroke:0;font-family:"Dela Gothic One",sans-serif;font-size:.62em;padding:0 .35em;margin-right:.35em;vertical-align:.18em;border-radius:3px 9px 3px 9px}
+#party .pt-picks .pk:hover{color:var(--yellow);transform:translate(-50%,-100%) scale(1.08)}
+#party .pt-picks .pk.ok{color:#9dff8a;transform:translate(-50%,-100%) scale(1.15)}
+#party .pt-picks .pk.ng{color:#ff8a7a;transform:translate(-50%,-100%) rotate(-5deg)}
+#party .pt-picks .pk.off{opacity:.25}
+/* お辞儀の角度 */
+#party .pt-deg{position:absolute;transform:translate(-50%,-100%);font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:44px;color:#fff;-webkit-text-stroke:9px var(--edge);paint-order:stroke fill}
+/* 日本では…（学び） */
+#party .pt-fact{position:absolute;left:50%;bottom:64px;transform:translate(-50%,20px);width:min(90vw,920px);text-align:center;opacity:0;transition:opacity .25s,transform .25s}
+#party .pt-fact.show{opacity:1;transform:translate(-50%,0)}
+#party .pt-fact small{display:inline-block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:17px;letter-spacing:.12em;color:var(--edge);background:var(--yellow);padding:2px 12px 3px;transform:rotate(-3deg);clip-path:polygon(3% 0,100% 6%,97% 100%,0 92%)}
+#party .pt-fact p{margin:10px 0 6px;font-size:clamp(17px,2.1vw,25px);line-height:1.45;-webkit-text-stroke:7px var(--edge);paint-order:stroke fill}
+#party .pt-fact em{display:block;font-style:normal;font-size:clamp(14px,1.6vw,19px);color:#ffe2b0;-webkit-text-stroke:5px var(--edge);paint-order:stroke fill}
+#party .pt-fact em span{color:var(--yellow);font-size:1.25em;margin-right:.3em}
+/* 時間：燃えていく線香 */
+#party .pt-fuse{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(60vw,560px);height:22px}
+#party .pt-fuse i{position:absolute;left:0;top:8px;height:6px;width:calc(var(--f,1) * 100%);background:linear-gradient(#7d8a4a,#56622c);border:2px solid var(--edge);border-radius:2px}
+#party .pt-fuse i::after{content:"";position:absolute;right:-7px;top:-5px;width:12px;height:12px;border-radius:50%;background:radial-gradient(#fff6b0,#ff7a1e 55%,rgba(255,80,0,0) 72%);animation:ember .25s infinite alternate}
+#party .pt-fuse i::before{content:"";position:absolute;right:-3px;top:-26px;width:3px;height:22px;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.55));border-radius:2px;animation:smk 1.2s infinite ease-in-out}
+@keyframes ember{to{transform:scale(1.25)}}
+@keyframes smk{0%,100%{transform:skewX(8deg)}50%{transform:skewX(-10deg) translateX(-2px)}}
+/* 周の帯 */
+#party .pt-banner{position:absolute;left:0;right:0;top:46%;text-align:center;opacity:0}
+#party .pt-banner.show{animation:ptban 1.5s ease-out forwards}
+#party .pt-banner b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(34px,6vw,76px);color:#fff;-webkit-text-stroke:12px var(--edge);paint-order:stroke fill;filter:drop-shadow(0 6px 0 var(--edge))}
+@keyframes ptban{0%{opacity:0;transform:translateX(30vw)}18%{opacity:1;transform:translateX(0)}80%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(-30vw)}}
+@media (max-height:460px){
+  #party .pt-cue b{font-size:52px} #party .pt-cue.mini b{font-size:24px} #party .pt-cue p{font-size:15px} #party .pt-cue.mini p{font-size:12px;-webkit-text-stroke:4px var(--edge)}
+  #party .pt-fact{bottom:40px} #party .pt-fact p{font-size:15px;-webkit-text-stroke:5px var(--edge)} #party .pt-fact em{font-size:12px} #party .pt-fact small{font-size:13px}
+  #party .pt-fuse{bottom:10px} #party .pt-score b{font-size:38px} #party .pt-picks .pk{font-size:16px;-webkit-text-stroke:5px var(--edge)}
+}
+body.touch #party .pt-fuse{left:42%}
+body.touch #party .pt-lives{left:72px}
+/* タイトルの新しい並び */
+.logo h1 .l2 .o,.logo h1 .l2 .f{letter-spacing:.06em}
+nav button b{font-weight:inherit}
+#title nav .lang b{font-size:.68em;opacity:.85}
+.story-links{margin:14px 0 0;font-size:13px;opacity:.9}
+.story-links a{cursor:pointer;margin-right:14px;text-decoration:underline;text-underline-offset:3px}
+body.toon .story-links{font-family:var(--round);font-weight:800;color:#ffe2b0;-webkit-text-stroke:3px var(--edge);paint-order:stroke fill}
+body.toon .story-links a{color:#fff}
+.set-note{margin:22px 0 6px;font-size:13px;opacity:.85}
+body.toon .set-note{font-family:var(--round);font-weight:800;color:#ffe2b0;-webkit-text-stroke:3px var(--edge);paint-order:stroke fill}
+/* 作法ノート */
+#bookList{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px 28px;max-height:calc(100vh - 210px);overflow:auto;padding-right:8px;width:min(1100px,92vw)}
+#bookList div{font-family:var(--round);font-weight:800;color:#fff;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#bookList div b{display:block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:22px;color:var(--yellow,#ffd23a)}
+#bookList div b i{font-style:normal;color:#9dff8a;margin-left:8px}
+#bookList div p{margin:4px 0;font-size:14px;line-height:1.5}
+#bookList div em{font-style:normal;font-size:13px;color:#ffe2b0}
+#bookList div.lock{opacity:.5}
+#bookList div.lock b{color:#fff}
+/* パーティーの結果 */
+#partyEnd .pe-who{margin:0;font-family:var(--round);font-weight:800;color:#ffe2b0;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill;letter-spacing:.1em}
+#partyEnd h2{margin:4px 0 10px;font-size:clamp(30px,4.6vw,54px)}
+#partyEnd .pe-score{display:flex;align-items:baseline;gap:16px}
+#partyEnd .pe-score b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:96px;line-height:1;color:var(--yellow,#ffd23a);-webkit-text-stroke:12px var(--edge,#2a1608);paint-order:stroke fill;filter:drop-shadow(0 6px 0 var(--edge,#2a1608))}
+#partyEnd .pe-score span{font-family:"Dela Gothic One",sans-serif;font-size:32px;color:#fff;-webkit-text-stroke:8px var(--edge,#2a1608);paint-order:stroke fill;transform:rotate(-3deg);display:inline-block}
+#peBest{margin:2px 0 14px;font-family:var(--round);font-weight:800;color:#9dff8a;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#peLearned{width:min(760px,90vw);margin-bottom:18px}
+#peLearned small{font-family:var(--round);font-weight:800;color:#ffe2b0;-webkit-text-stroke:3px var(--edge,#2a1608);paint-order:stroke fill;letter-spacing:.1em}
+#peLearned p{margin:6px 0;font-family:var(--round);font-weight:800;font-size:15px;line-height:1.45;color:#fff;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#peLearned p b{font-family:"Dela Gothic One",sans-serif;font-weight:400;margin-right:10px;color:#9dff8a}
+#peLearned p.ng b{color:#ff8a7a}
+#partyEnd nav{flex-direction:row;gap:28px;display:flex}
+@media (max-height:460px){#partyEnd .pe-score b{font-size:56px}#partyEnd h2{font-size:26px;margin:0 0 4px}#peLearned p{font-size:12px;margin:3px 0}#bookList{max-height:calc(100vh - 130px)}}

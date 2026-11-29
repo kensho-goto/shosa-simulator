@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0907">
 <meta name="robots" content="noindex">
-<title>所作シミュレーター（仮題）</title>
+<title>SHOSA! — Japanese manners party</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
@@ -36,6 +36,18 @@
   <div id="stamp"></div>
 </div>
 
+<!-- 所作パーティー（外国の人向け）の表示 -->
+<div id="party" hidden>
+  <div class="pt-lives"></div>
+  <div class="pt-score"></div>
+  <div class="pt-cue"></div>
+  <div class="pt-picks"></div>
+  <div class="pt-deg" hidden></div>
+  <div class="pt-fact"></div>
+  <div class="pt-fuse" hidden><i></i></div>
+  <div class="pt-banner"></div>
+</div>
+
 <!-- スマホの操作（その場面で使うものだけ出る） -->
 <div id="touch" class="off">
   <button id="pauseBtn" aria-label="一時停止"><i></i><i></i></button>
@@ -48,7 +60,7 @@
 <!-- 合言葉 -->
 <div id="gate" hidden><div>
   <h1>所作<br>シミュレーター</h1>
-  <p>合言葉を入れてください</p>
+  <p>合言葉を入れてください<br><small>Enter the password</small></p>
   <input id="gateInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="合言葉">
   <p id="gateMsg">&nbsp;</p>
   <button id="gateBtn">はいる</button>
@@ -60,18 +72,39 @@
 <!-- タイトル -->
 <section id="title" class="screen">
   <div class="logo">
-    <small>仮題</small>
-    <h1><span class="w l1"><span class="o">所作</span><span class="f">所作</span></span><br><span class="w l2"><span class="o">シミュレーター</span><span class="f">シミュレーター</span></span></h1>
-    <p class="tag">礼儀正しくするほど、大事件になる。</p>
+    <small data-en="A Japanese manners party" data-ja="日本の作法パーティー">A Japanese manners party</small>
+    <h1><span class="w l1"><span class="o">所作!</span><span class="f">所作!</span></span><br><span class="w l2"><span class="o" data-en="SHOSA" data-ja="ショサ">SHOSA</span><span class="f" data-en="SHOSA" data-ja="ショサ">SHOSA</span></span></h1>
+    <p class="tag" data-en="Meet your partner’s parents in Japan. Don’t embarrass yourself." data-ja="恋人の親に、ごあいさつ。恥をかかずに帰れるか。">Meet your partner’s parents in Japan. Don’t embarrass yourself.</p>
   </div>
   <nav>
-    <button data-act="story">はじめる<span>第一章　親への結婚挨拶</span></button>
-    <button data-act="rush">お茶の間60秒<span>気配りが、同時に押しよせる</span></button>
-    <button data-act="select">場面をえらぶ</button>
-    <button data-act="zukan">珍事ずかん</button>
-    <button data-act="settings">設定</button>
+    <button data-act="party"><b data-en="PLAY" data-ja="あそぶ">PLAY</b><span data-en="12 manners · 4 chances · learn why" data-ja="作法12こ・チャンス4回・理由がわかる">12 manners · 4 chances · learn why</span></button>
+    <button data-act="book"><b data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</b><span id="bookCount"></span></button>
+    <button data-act="settings"><b data-en="SETTINGS" data-ja="設定">SETTINGS</b></button>
+    <button data-act="lang" class="lang"><b>English / 日本語</b></button>
   </nav>
-  <p class="foot">試作版 v0.2 ・ 動きと音は仮の素材です</p>
+  <p class="story-links"><span>日本語ストーリー版：</span><a data-act="story">はじめる</a><a data-act="rush">お茶の間60秒</a><a data-act="select">場面をえらぶ</a><a data-act="zukan">珍事ずかん</a></p>
+  <p class="foot" data-en="Prototype · Manners shown are common examples — families and regions differ. The family is fictional." data-ja="試作版 ・ 作法はよく言われる一例で、家や地域で違います。家族は架空の人物です。">Prototype · Manners shown are common examples — families and regions differ. The family is fictional.</p>
+</section>
+
+<!-- 作法ノート -->
+<section id="book" class="screen" hidden>
+  <h2 data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</h2>
+  <div id="bookList"></div>
+  <button class="back" data-act="back" data-en="Back" data-ja="もどる">Back</button>
+</section>
+
+<!-- パーティーの結果 -->
+<section id="partyEnd" class="screen dim" hidden>
+  <p class="pe-who" data-en="Dad’s verdict" data-ja="お父さんの判定">Dad’s verdict</p>
+  <h2 id="peVerdict"></h2>
+  <div class="pe-score"><b id="peScore">0</b><span id="peRank"></span></div>
+  <p id="peBest"></p>
+  <div id="peLearned"></div>
+  <nav>
+    <button data-act="party"><b data-en="PLAY AGAIN" data-ja="もう一度">PLAY AGAIN</b></button>
+    <button data-act="book"><b data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</b></button>
+    <button data-act="quit"><b data-en="TITLE" data-ja="タイトルへ">TITLE</b></button>
+  </nav>
 </section>
 
 <!-- 場面・チェックポイントえらび -->
@@ -90,26 +123,28 @@
 
 <!-- 設定 -->
 <section id="settings" class="screen" hidden>
-  <h2>設定</h2>
-  <label>字幕の大きさ <select data-set="subSize"><option value="s">小</option><option value="m">中</option><option value="l">大</option></select></label>
-  <label>マウスの感度 <input type="range" min="0.4" max="2" step="0.1" data-set="sens"></label>
+  <h2 data-en="SETTINGS" data-ja="設定">SETTINGS</h2>
+  <label><span data-en="Language" data-ja="ことば">Language</span> <select data-set="lang"><option value="en">English</option><option value="ja">日本語</option></select></label>
+  <label><span data-en="Text size" data-ja="字幕の大きさ">Text size</span> <select data-set="subSize"><option value="s">S</option><option value="m">M</option><option value="l">L</option></select></label>
+  <label><span data-en="Volume" data-ja="音の大きさ">Volume</span> <input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
+  <label><span data-en="Graphics" data-ja="画質">Graphics</span> <select data-set="quality"><option value="high">High / きれい</option><option value="low">Light / かるい</option></select></label>
+  <p class="set-note" data-en="Settings below are for the Japanese story mode." data-ja="ここから下は、日本語ストーリー版の設定です。">Settings below are for the Japanese story mode.</p>
+    <label>マウスの感度 <input type="range" min="0.4" max="2" step="0.1" data-set="sens"></label>
   <label>操作 <select data-set="controls"><option value="easy">かんたん（押すだけ）</option><option value="pro">こだわり（マウス・キーを使い分ける）</option></select></label>
   <label>目安（金色のところ） <select data-set="guide"><option value="off">出さない（人と物を見て押す）</option><option value="on">出す（練習用）</option></select></label>
   <label>操作の手助け <select data-set="assist"><option value="0">なし</option><option value="1">あり（向きが合いやすい・こぼれにくい）</option></select></label>
   <label>見た目 <select data-set="style"><option value="toon">アニメ風</option><option value="real">写実</option></select></label>
-  <label>画質 <select data-set="quality"><option value="high">きれい</option><option value="low">かるい</option></select></label>
-  <label>音の大きさ <input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
-  <button class="back" data-act="back">もどる</button>
+  <button class="back" data-act="back" data-en="Back" data-ja="もどる">Back</button>
 </section>
 
 <!-- 一時停止 -->
 <section id="pause" class="screen dim" hidden>
-  <h2>一時停止</h2>
+  <h2 data-en="PAUSED" data-ja="一時停止">PAUSED</h2>
   <nav>
-    <button data-act="resume">つづける</button>
-    <button data-act="retryStep">このところからやり直す</button>
-    <button data-act="settings">設定</button>
-    <button data-act="quit">タイトルへ</button>
+    <button data-act="resume" data-en="Resume" data-ja="つづける">Resume</button>
+    <button data-act="retryStep" class="story-only">このところからやり直す</button>
+    <button data-act="settings" data-en="Settings" data-ja="設定">Settings</button>
+    <button data-act="quit" data-en="Quit to title" data-ja="タイトルへ">Quit to title</button>
   </nav>
 </section>
 
@@ -125,7 +160,7 @@
   </nav>
 </section>
 
-<div id="loading">読み込み中…</div>
+<div id="loading">Loading… 読み込み中</div>
 <script type="module" src="src/main.js"></script>
 <script src="src/gate.js"></script>
 </body>
