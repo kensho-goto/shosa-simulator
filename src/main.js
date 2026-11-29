@@ -13,6 +13,7 @@ import { Runner, Story, Abort, grade } from './story.js';
 import * as SAVE from './save.js';
 import { SCENE, STEPS, FINDS } from './sceneA.js';
 import { runParty, GAMES, T as PT, setLang, rankOf, VERDICT } from './party.js';
+import { runGenkan, RULES as GK_RULES, BONUS as GK_BONUS } from './genkan.js';
 
 const $ = id => document.getElementById(id);
 const data = SAVE.load();
@@ -244,6 +245,47 @@ async function playParty() {
   if (pending === 'quit') { pending = null; return; }
   if (res) showPartyEnd(res);
 }
+// ---------------- 玄関（試作）：答えを見せず、反応から気づく ----------------
+let gkDay = 0;
+async function playGenkan(nextDay) {
+  if (curToken) { pending = 'quit'; curToken.alive = false; runner.tick(0); }
+  await new Promise(r => setTimeout(r, 30));
+  pending = null;
+  gkDay = nextDay ? gkDay + 1 : 1;
+  mode = 'play'; paused = false; showScreen(null); hud.show(true); partyOn = true; document.body.classList.add('in-party');
+  fadeEl().style.opacity = 0; sfx.ensure();
+  hud.objective(''); hud.keys([]); hud.choices(null); hud.meter(false); hud.gauge(false); hud.clearSay();
+  const token = { alive: true }; curToken = token;
+  const ctx = makeCtx(token, 'genkan'); window.__shosa.ctx = ctx;
+  let res = null;
+  try { res = await runGenkan(ctx, { lang: data.settings.lang, day: gkDay }); }
+  catch (e) { if (!(e instanceof Abort)) console.error(e); }
+  finally { token.alive = false; ctx.cleanup(); partyOn = false; document.body.classList.remove('in-party', 'genkan'); $('gk').hidden = true; }
+  if (pending === 'quit') { pending = null; return; }
+  if (res) showGenkanEnd(res);
+}
+function showGenkanEnd(res) {
+  mode = 'result'; hud.show(false);
+  const en = data.settings.lang !== 'ja';
+  const g = data.genkan || (data.genkan = { days: 0, got: {} });
+  g.days = (g.days || 0) + 1;
+  for (const [id, r] of Object.entries(res.rec)) if (r.ok) g.got[id] = true;
+  SAVE.save(data);
+  const WHO = { mother: en ? 'Mom' : 'お母さん', father: en ? 'Dad' : 'お父さん' };
+  $('geTitle').textContent = en ? `Day ${res.day} — what they were really thinking` : `${res.day}日目　みんなの心の声`;
+  $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${GK_RULES.length}</span><small>${en ? 'manners you got right' : 'できた作法'}</small>`;
+  // まちがえたものを先に
+  const rows = GK_RULES.map(R => ({ R, r: res.rec[R.id] })).sort((a, b) => (a.r ? (a.r.ok ? 1 : 0) : 2) - (b.r ? (b.r.ok ? 1 : 0) : 2));
+  $('geList').innerHTML = rows.map(({ R, r }) => {
+    if (!r) return `<div class="q"><i>？</i><p class="v">${en ? 'Not discovered yet.' : 'まだ気づいていない作法'}</p></div>`;
+    return `<div class="${r.ok ? 'ok' : 'ng'}"><i>${r.ok ? '◎' : '✕'}</i><p class="v"><span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}</p></div>`;
+  }).join('');
+  const b = res.bonus.map(k => PT(GK_BONUS[k])).join('・');
+  $('geBonus').textContent = b ? (en ? `Funny moment: ${b}` : `珍事：${b}`) : '';
+  $('geNext').textContent = res.ok === GK_RULES.length ? (en ? 'Perfect entrance! (The next room is coming soon.)' : '玄関、完ぺき！（この先の部屋は、つくり中）') : (en ? `Day ${res.day + 1}: try again with what you know now.` : `${res.day + 1}日目：わかったことで、もう一度。`);
+  window.__shosa.result = { genkan: true, day: res.day, ok: res.ok, rec: res.rec };
+  showScreen('genkanEnd');
+}
 function showPartyEnd(res) {
   mode = 'result'; hud.show(false);
   const best = data.partyBest || 0, isBest = res.score > best;
@@ -339,6 +381,8 @@ function setupMenus() {
     sfx.ensure();
     const a = b.dataset.act;
     if (a === 'party') { goFull(); playParty(); }
+    if (a === 'genkan') { goFull(); playGenkan(false); }
+    if (a === 'genkanNext') { goFull(); playGenkan(true); }
     if (a === 'book') { backTo = mode === 'result' ? 'partyEnd' : 'title'; renderBook(); showScreen('book'); }
     if (a === 'lang') { data.settings.lang = data.settings.lang === 'ja' ? 'en' : 'ja'; SAVE.save(data); for (const el of document.querySelectorAll('[data-set="lang"]')) el.value = data.settings.lang; applyLang(); }
     if (a === 'story') { goFull(); playFrom(0); }

@@ -48,6 +48,15 @@
   <div class="pt-banner"></div>
 </div>
 
+<!-- 玄関（試作）の表示 -->
+<div id="gk" hidden>
+  <div class="gk-goal"></div>
+  <div class="gk-day"></div>
+  <div class="gk-marks"></div>
+  <div class="gk-verbs"></div>
+  <div class="gk-banner"></div>
+</div>
+
 <!-- スマホの操作（その場面で使うものだけ出る） -->
 <div id="touch" class="off">
   <button id="pauseBtn" aria-label="一時停止"><i></i><i></i></button>
@@ -77,6 +86,7 @@
     <p class="tag" data-en="Meet your partner’s parents in Japan. Don’t embarrass yourself." data-ja="恋人の親に、ごあいさつ。恥をかかずに帰れるか。">Meet your partner’s parents in Japan. Don’t embarrass yourself.</p>
   </div>
   <nav>
+    <button data-act="genkan" class="new"><b data-en="THE GENKAN (new)" data-ja="玄関（新しい試作）">THE GENKAN (new)</b><span data-en="No hints. Read the family. Figure out the manners." data-ja="答えは出ない。家族の反応から、作法に気づく">No hints. Read the family. Figure out the manners.</span></button>
     <button data-act="party"><b data-en="PLAY" data-ja="あそぶ">PLAY</b><span data-en="12 manners · 4 chances · learn why" data-ja="作法12こ・チャンス4回・理由がわかる">12 manners · 4 chances · learn why</span></button>
     <button data-act="book"><b data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</b><span id="bookCount"></span></button>
     <button data-act="settings"><b data-en="SETTINGS" data-ja="設定">SETTINGS</b></button>
@@ -103,6 +113,19 @@
   <nav>
     <button data-act="party"><b data-en="PLAY AGAIN" data-ja="もう一度">PLAY AGAIN</b></button>
     <button data-act="book"><b data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</b></button>
+    <button data-act="quit"><b data-en="TITLE" data-ja="タイトルへ">TITLE</b></button>
+  </nav>
+</section>
+
+<!-- 玄関のふり返り（心の声） -->
+<section id="genkanEnd" class="screen dim" hidden>
+  <h2 id="geTitle"></h2>
+  <div id="geScore"></div>
+  <div id="geList"></div>
+  <p id="geBonus"></p>
+  <p id="geNext"></p>
+  <nav>
+    <button data-act="genkanNext"><b data-en="NEXT DAY (try again)" data-ja="次の日（もう一度）">NEXT DAY (try again)</b></button>
     <button data-act="quit"><b data-en="TITLE" data-ja="タイトルへ">TITLE</b></button>
   </nav>
 </section>
