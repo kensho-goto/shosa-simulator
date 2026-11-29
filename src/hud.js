@@ -23,9 +23,13 @@ export class Hud {
     this.meterEl.querySelector('.cap').textContent = cap;
   }
   // 横長のゲージ（かんたん操作）。good・best は 0〜1 の範囲。danger は赤くなるところ
-  gauge(on, { value = 0, good = null, best = null, danger = null, cap = '' } = {}) {
+  //  目安を出さない設定（hud.guide=false）では、金色・赤を消して針だけにする。mark は相手の位置（お辞儀の深さなど）
+  gauge(on, { value = 0, good = null, best = null, danger = null, cap = '', mark = null, markCap = '' } = {}) {
     const g = this.gaugeEl || (this.gaugeEl = $('gauge'));
     g.hidden = !on; if (!on) return;
+    if (!this.guide) { good = best = danger = null; }
+    const mk = g.querySelector('.mark');
+    if (mk) { mk.style.display = mark == null ? 'none' : ''; if (mark != null) { mk.style.left = `${Math.max(0, Math.min(1, mark)) * 100}%`; if (mk._c !== markCap) { mk.dataset.cap = markCap; mk._c = markCap; } } }
     const put = (el, z) => { if (!z) { el.style.display = 'none'; return; } el.style.display = ''; el.style.left = `${z[0] * 100}%`; el.style.width = `${(z[1] - z[0]) * 100}%`; };
     put(g.querySelector('.good'), good); put(g.querySelector('.best'), best); put(g.querySelector('.danger'), danger);
     g.querySelector('.needle').style.left = `${Math.max(0, Math.min(1, value)) * 100}%`;

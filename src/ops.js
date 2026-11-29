@@ -37,8 +37,13 @@ export async function bow(ctx, o) {
   const npcs = (o.npcs || []).map(n => ({ depth: 30, hold: 0.9, ...n, st: 'wait', t: 0, again: false }));
   let t = 0, upT = null, allDoneAt = null;
   ctx.hud.keys([[ctx.easy ? 'act' : 'space', '押している間 頭をさげる（はなすと上がる）']]);
+  // 目安なし：金色の代わりに「相手の頭の深さ」を印で出す（相手に合わせる）
+  const mid = (zone[0] + zone[1]) / 2;
+  const refN = npcs.slice().sort((a, b) => Math.abs(a.depth - mid) - Math.abs(b.depth - mid))[0];
+  const NAME = { mother: 'お母さん', father: 'お父さん', partner: '美咲' };
   const showMeter = () => ctx.easy
-    ? ctx.hud.gauge(true, { value: p.s.bow / max, good: [zone[0] / max, zone[1] / max], best: [(zone[0] + 4) / max, (zone[1] - 4) / max], danger: [(zone[1] + 9) / max, 1], cap: o.cap || 'お辞儀の深さ' })
+    ? ctx.hud.gauge(true, { value: p.s.bow / max, good: [zone[0] / max, zone[1] / max], best: [(zone[0] + 4) / max, (zone[1] - 4) / max], danger: [(zone[1] + 9) / max, 1], cap: o.cap || 'お辞儀の深さ',
+      mark: !ctx.guide && refN ? refN.actor.s.bow / max : null, markCap: refN ? (NAME[refN.actor.name] || '相手') : '' })
     : ctx.hud.meter(true, { value: p.s.bow / max, zone: [zone[0] / max, zone[1] / max], cap: o.cap || 'お辞儀の深さ' });
   ctx.sfx.play('rustle', 0.4);
   await ctx.until(dt => {
@@ -53,6 +58,7 @@ export async function bow(ctx, o) {
     if (p.s.bow >= zone[0] && p.s.bow <= zone[1]) res.inZone += dt;
     if (res.startAt != null && p.s.bow < 2.5 && res.maxDepth > 6 && upT == null) upT = t;
     showMeter();
+    window.__shosa.cue = { at: performance.now(), kind: 'bow', v: p.s.bow / max, good: [zone[0] / max, zone[1] / max], best: [(zone[0] + 4) / max, (zone[1] - 4) / max] };
     // 相手のお辞儀
     for (const n of npcs) {
       const a = n.actor;
@@ -279,10 +285,13 @@ export async function tap(ctx, o) {
   ctx.hud.keys([['act', o.key || '押す']]);
   await ctx.until(dt => {
     t += dt;
-    v = tri((o.phase || 0) + t * (o.speed || 0.5) * 2);
+    // 目安なしでは、回る速さが少しゆれる（リズムだけで押せないように）
+    const wob = !ctx.guide && o.wobble ? o.wobble * Math.sin(t * 2.3 + 1) : 0;
+    v = tri((o.phase || 0) + t * (o.speed || 0.5) * 2 + wob);
     if (o.values) v = o.values(t);
+    window.__shosa.cue = { at: performance.now(), kind: 'tap', v, good: o.good, best: o.best };
     o.onValue && o.onValue(v, t);
-    ctx.hud.gauge(true, { value: v, good: o.good, best: o.best, danger: o.danger, cap: o.cap });
+    ctx.hud.gauge(ctx.guide || !!o.needle, { value: v, good: o.good, best: o.best, danger: o.danger, cap: o.cap });   // 目安なし：ゲージを出さず、物を見て押す
     if (ctx.input.actHit && t > 0.15) { res = { v, t, grade: inZ(v, o.best) ? 'best' : inZ(v, o.good) ? 'good' : 'bad' }; return true; }
     if (o.timeout && t >= o.timeout) { res = { v, t, grade: 'none' }; return true; }
     return false;
@@ -304,7 +313,8 @@ export async function charge(ctx, o) {
     if (held) { started = true; v += (o.rate || 0.5) * dt * (o.accel ? 0.6 + v : 1); }
     else if (!o.keep) v = Math.max(o.start || 0, v - (o.back || 0) * dt);
     o.onValue && o.onValue(Math.min(1.05, v), held);
-    ctx.hud.gauge(true, { value: v, good: o.good, best: o.best, danger: o.danger, cap: o.cap });
+    window.__shosa.cue = { at: performance.now(), kind: 'charge', v, good: o.good, best: o.best };
+    ctx.hud.gauge(ctx.guide || o.needle !== false, { value: v, good: o.good, best: o.best, danger: o.danger, cap: o.cap });
     const f = o.onFrame && o.onFrame(dt, v, held, started);
     if (f) { res = { v, grade: f }; return true; }
     if (v >= 1) { res = { v: 1, grade: 'over' }; return true; }
