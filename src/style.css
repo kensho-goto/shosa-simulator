@@ -427,3 +427,46 @@ body.toon .set-note{font-family:var(--round);font-weight:800;color:#ffe2b0;-webk
 #peLearned p.ng b{color:#ff8a7a}
 #partyEnd nav{flex-direction:row;gap:28px;display:flex}
 @media (max-height:460px){#partyEnd .pe-score b{font-size:56px}#partyEnd h2{font-size:26px;margin:0 0 4px}#peLearned p{font-size:12px;margin:3px 0}#bookList{max-height:calc(100vh - 130px)}}
+
+/* ---------- 玄関（試作）：答えを出さない。目的・日・できること・頭の上の記号だけ ---------- */
+#gk{position:fixed;inset:0;pointer-events:none;z-index:3;--edge:#2a1608;--yellow:#ffd23a;font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;font-weight:800;color:#fff}
+#gk .gk-goal{position:absolute;left:24px;top:16px;max-width:min(52vw,560px);font-size:clamp(14px,1.6vw,19px);line-height:1.4;-webkit-text-stroke:5px var(--edge);paint-order:stroke fill}
+#gk .gk-day{position:absolute;right:26px;top:8px;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(28px,3.6vw,46px);color:var(--yellow);-webkit-text-stroke:9px var(--edge);paint-order:stroke fill;transform:rotate(3deg)}
+#gk .gk-verbs{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px 26px;width:min(94vw,1100px)}
+#gk .vb{pointer-events:auto;cursor:pointer;background:none;border:0;padding:8px 6px;font:inherit;font-size:clamp(17px,2.1vw,25px);color:#fff;-webkit-text-stroke:7px var(--edge);paint-order:stroke fill;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .1s,color .1s}
+#gk .vb kbd{border:0;background:var(--yellow);color:var(--edge);-webkit-text-stroke:0;font-family:"Dela Gothic One",sans-serif;font-size:.58em;padding:0 .4em;margin-right:.4em;vertical-align:.2em;border-radius:3px 9px 3px 9px}
+#gk .vb i{font-style:normal;margin-right:.2em;color:var(--yellow)}
+#gk .vb:hover{color:var(--yellow)}
+#gk .vb.on{color:var(--yellow);transform:scale(.94) translateY(2px)}
+#gk .vb.hold kbd{background:#9fd8ff}
+#gk .gk-mk{position:absolute;transform:translate(-50%,-100%) rotate(-6deg);font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(34px,4.4vw,58px);color:#fff;-webkit-text-stroke:10px var(--edge);paint-order:stroke fill;animation:gkmk .35s cubic-bezier(.2,1.8,.4,1)}
+@keyframes gkmk{from{transform:translate(-50%,-60%) scale(.3) rotate(-6deg)}to{transform:translate(-50%,-100%) scale(1) rotate(-6deg)}}
+#gk .gk-banner{position:absolute;left:0;right:0;top:44%;text-align:center;opacity:0}
+#gk .gk-banner.show{animation:ptban 1.5s ease-out forwards}
+#gk .gk-banner b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(44px,8vw,110px);color:var(--yellow);-webkit-text-stroke:14px var(--edge);paint-order:stroke fill;filter:drop-shadow(0 7px 0 var(--edge))}
+body.genkan #subtitle{bottom:96px}
+body.touch #gk .gk-goal{left:72px}
+@media (max-height:460px){
+  #gk .gk-goal{font-size:12px;-webkit-text-stroke:4px var(--edge);max-width:46vw} #gk .gk-day{font-size:24px}
+  #gk .vb{font-size:15px;-webkit-text-stroke:5px var(--edge);padding:4px} #gk .gk-verbs{bottom:6px;gap:2px 16px}
+  body.genkan #subtitle{bottom:60px}
+}
+#title nav button.new b{color:var(--yellow,#ffd23a)}
+#genkanEnd h2{margin:0 0 6px;font-size:clamp(24px,3.4vw,40px)}
+#geScore{display:flex;align-items:baseline;gap:10px;font-family:"Dela Gothic One",sans-serif}
+#geScore b{font-weight:400;font-size:72px;line-height:1;color:var(--yellow,#ffd23a);-webkit-text-stroke:11px var(--edge,#2a1608);paint-order:stroke fill}
+#geScore span{font-size:30px;color:#fff;-webkit-text-stroke:7px var(--edge,#2a1608);paint-order:stroke fill}
+#geScore small{font-family:var(--round);font-weight:800;font-size:15px;color:#ffe2b0;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill;margin-left:6px}
+#geList{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:10px 30px;width:min(1180px,94vw);max-height:calc(100vh - 290px);overflow:auto;margin:10px 0 4px;padding-right:6px}
+#geList div{display:grid;grid-template-columns:36px 1fr;column-gap:8px;font-family:var(--round);font-weight:800;color:#fff;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#geList div i{grid-row:span 2;font-style:normal;font-family:"Dela Gothic One",sans-serif;font-size:28px;line-height:1.1}
+#geList div.ok i{color:#9dff8a} #geList div.ng i{color:#ff8a7a} #geList div.q{opacity:.55}
+#geList .v{margin:0;font-size:17px;line-height:1.4}
+#geList .v span{color:#ffe2b0;font-size:13px;margin-right:4px}
+#geList .w{margin:2px 0 0;font-size:13px;line-height:1.5;color:#e9dfcf}
+#geList .w b{color:var(--yellow,#ffd23a);margin-right:8px}
+#geBonus,#geNext{margin:2px 0;font-family:var(--round);font-weight:800;color:#ffe2b0;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#genkanEnd nav{flex-direction:row;gap:28px;display:flex}
+@media (max-height:460px){#geScore b{font-size:40px}#geList{max-height:calc(100vh - 170px);grid-template-columns:1fr 1fr}#geList .v{font-size:13px}#geList .w{font-size:11px}#genkanEnd h2{font-size:20px}}
+#geList div{text-align:left}
+body.touch #gk .vb kbd{display:none}

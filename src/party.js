@@ -153,7 +153,7 @@ function makeRice(kind) {
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
-function ensureProps(ctx) {
+export function ensureProps(ctx) {
   if (K) return K;
   const scene = ctx.R.scene;
   const add = o => { scene.add(o); o.visible = false; ctx.toon(o); return o; };
@@ -189,15 +189,15 @@ function ensureProps(ctx) {
   for (let i = 0; i < 8; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false })); scene.add(s); s.visible = false; K.smoke.push(s); }
   return K;
 }
-function hideAll(ctx) {
+export function hideAll(ctx) {
   const k = ensureProps(ctx);
   for (const o of [k.slipA, k.slipB, k.slipWC, k.door, k.line, k.giftA, k.giftB, k.pot, k.soba, k.noodles, ...Object.values(k.rice), ...k.smoke]) o.visible = false;
   for (const p of ['shoeL', 'shoeR', 'pshoeL', 'pshoeR', 'gift', 'bag', 'cloth']) if (ctx.props[p]) ctx.props[p].obj.visible = false;
   ctx.hideCups(true);
 }
 // 土間に立っている人は靴のまま、家に上がった人は靴下
-function socks(ctx, on = {}) { for (const [k, A] of Object.entries(ctx.actors)) if (A.sockOn) A.sockOn.value = on[k] === false ? 0 : 1; }
-function resetActors(ctx) {
+export function socks(ctx, on = {}) { for (const [k, A] of Object.entries(ctx.actors)) if (A.sockOn) A.sockOn.value = on[k] === false ? 0 : 1; }
+export function resetActors(ctx) {
   socks(ctx);
   for (const A of Object.values(ctx.actors)) { A.s.bow = 0; A.s.worry = 0; A.s.smile = 0; A.s.wobble = 0; A.s.lean = 0; A.s.speed = 0; A.reach('L', null); A.reach('R', null); A.lookAt(null, 0); A.s.gesture = null; }
 }
