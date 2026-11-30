@@ -495,3 +495,41 @@ body.gk-react #gk .gk-verbs,body.gk-react #gk .gk-goal,body.gk-react #subtitle{v
 body.gk-wait #gk .gk-goal,body.gk-wait #gk .gk-day{visibility:hidden}
 body.touch #gk .gk-start .h{display:none}
 @media (max-height:460px){#gk .gk-start .s{margin-top:6px} #gk .gk-start .d{-webkit-text-stroke:9px var(--edge)}}
+
+/* 玄関 v2：がまん（4つ）・NEW・はじめの画面の条件・合否の印・反応図鑑 */
+#gk .gk-gaman{position:absolute;right:26px;top:clamp(48px,6.4vw,66px);display:flex;align-items:center;gap:2px;font-weight:800}
+#gk .gk-gaman small{font-size:13px;margin-right:6px;-webkit-text-stroke:4px var(--edge);paint-order:stroke fill}
+#gk .gk-gaman i{font-style:normal;font-size:26px;line-height:1;color:#ff7a3a;-webkit-text-stroke:5px var(--edge);paint-order:stroke fill;transition:color .2s,opacity .2s}
+#gk .gk-gaman i.x{color:#6b5a4a;opacity:.55}
+#gk .gk-gaman i.hit{animation:gkhit .6s ease-out}
+@keyframes gkhit{0%{transform:scale(1.9) rotate(-12deg);color:#ff2a12}60%{transform:scale(.8)}100%{transform:scale(1)}}
+body.gk-wait #gk .gk-gaman{visibility:hidden}
+#gk .gk-new{position:absolute;right:4vw;top:22vh;opacity:0;font-family:"Dela Gothic One",sans-serif;font-size:clamp(18px,2.4vw,30px);color:#fff;-webkit-text-stroke:7px #1f6fb8;paint-order:stroke fill;transform:rotate(8deg);pointer-events:none}
+#gk .gk-new.show{animation:gknew 1.6s ease-out forwards}
+@keyframes gknew{0%{opacity:0;transform:rotate(8deg) scale(2.2)}15%{opacity:1;transform:rotate(8deg) scale(1)}80%{opacity:1}100%{opacity:0}}
+#gk .gk-shout.big b{font-size:clamp(48px,9vw,132px);white-space:nowrap}
+#gk .gk-start .sub{font-size:clamp(16px,2.2vw,26px);color:var(--yellow);-webkit-text-stroke:6px var(--edge);paint-order:stroke fill;margin-top:-4px}
+#gk .gk-start .n{font-size:clamp(14px,1.9vw,22px);color:#ffe2b0;-webkit-text-stroke:5px var(--edge);paint-order:stroke fill;max-width:88vw}
+#geStamp{margin:0 0 4px;font-family:"Dela Gothic One",sans-serif;font-size:clamp(30px,4.4vw,56px);-webkit-text-stroke:10px var(--edge,#2a1608);paint-order:stroke fill;transform:rotate(-4deg);animation:gkshout .35s cubic-bezier(.2,1.9,.4,1)}
+#geStamp.pass{color:#9dff8a} #geStamp.fail{color:#ffd23a} #geStamp.off{color:#ff6a52}
+#geBonus b{color:var(--yellow,#ffd23a);font-size:1.25em} #geBonus em{font-style:normal;margin-left:14px;color:#8fd0ff}
+#gkBook h2{margin:0 0 4px;font-size:clamp(24px,3.4vw,40px)}
+#gkBook h2 #gkBookCount b{color:var(--yellow,#ffd23a)}
+#gkBook .lead{margin:0 0 8px;font-family:var(--round);font-weight:800;color:#ffe2b0;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#gkBookList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 26px;width:min(1180px,94vw);max-height:calc(100vh - 230px);overflow:auto;padding:4px 6px 4px 0;text-align:left}
+#gkBookList div{padding:8px 0 10px;border-bottom:2px dashed rgba(255,226,176,.25);font-family:var(--round);font-weight:800;color:#fff;-webkit-text-stroke:4px var(--edge,#2a1608);paint-order:stroke fill}
+#gkBookList span{display:block;font-size:12px;color:#ffe2b0}
+#gkBookList span small{margin-left:8px;color:#e9dfcf;font-size:11px}
+#gkBookList b{display:block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(20px,2.2vw,28px);line-height:1.15;color:#ff5a3c;-webkit-text-stroke:7px var(--edge,#2a1608);transform:rotate(-2deg);margin:2px 0 4px}
+#gkBookList div.joy b{color:var(--yellow,#ffd23a)}
+#gkBookList div.q b{color:#8a7a68}
+#gkBookList div.q{opacity:.6}
+#gkBookList p{margin:0;font-size:12px;line-height:1.5;color:#e9dfcf}
+#gkBookList p em{font-style:normal;color:var(--yellow,#ffd23a);margin-right:6px}
+#gkBook nav{display:flex;justify-content:center}
+@media (max-height:460px){
+  #gk .gk-gaman{top:36px;right:18px} #gk .gk-gaman i{font-size:18px} #gk .gk-gaman small{font-size:10px}
+  #geStamp{font-size:24px;-webkit-text-stroke:7px var(--edge,#2a1608)}
+  #gkBookList{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));max-height:calc(100vh - 130px)} #gkBookList b{font-size:18px} #gkBookList p{font-size:10px} #gkBook .lead{font-size:12px}
+}
+@media (max-height:460px){#title nav button[data-act=gkBook]{display:none} #genkanEnd h2{font-size:17px}}
