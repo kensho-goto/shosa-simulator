@@ -52,10 +52,12 @@
 <div id="gk" hidden>
   <div class="gk-goal"></div>
   <div class="gk-day"></div>
+  <div class="gk-gaman"></div>
   <div class="gk-marks"></div>
   <div class="gk-verbs"></div>
   <div class="gk-banner"></div>
   <div class="gk-shout"></div>
+  <div class="gk-new"></div>
   <div class="gk-start" hidden></div>
 </div>
 
@@ -88,7 +90,8 @@
     <p class="tag" data-en="Meet your partner’s parents in Japan. Don’t embarrass yourself." data-ja="恋人の親に、ごあいさつ。恥をかかずに帰れるか。">Meet your partner’s parents in Japan. Don’t embarrass yourself.</p>
   </div>
   <nav>
-    <button data-act="genkan" class="new"><b data-en="THE GENKAN (new)" data-ja="玄関（新しい試作）">THE GENKAN (new)</b><span data-en="No hints. Read the family. Figure out the manners." data-ja="答えは出ない。家族の反応から、作法に気づく">No hints. Read the family. Figure out the manners.</span></button>
+    <button data-act="genkan" class="new"><b data-en="THE GENKAN" data-ja="玄関">THE GENKAN</b><span data-en="No hints. Read the family. 5 visits, each a little different." data-ja="答えは出ない。家族の反応から気づく。訪問は5つ、毎回すこしちがう">No hints. Read the family. 5 visits, each a little different.</span></button>
+    <button data-act="gkBook"><b data-en="REACTION BOOK" data-ja="反応図鑑">REACTION BOOK</b><span data-en="The reactions you’ve collected at the genkan" data-ja="玄関であつめた反応">The reactions you’ve collected at the genkan</span></button>
     <button data-act="party"><b data-en="PLAY" data-ja="あそぶ">PLAY</b><span data-en="12 manners · 4 chances · learn why" data-ja="作法12こ・チャンス4回・理由がわかる">12 manners · 4 chances · learn why</span></button>
     <button data-act="book"><b data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</b><span id="bookCount"></span></button>
     <button data-act="settings"><b data-en="SETTINGS" data-ja="設定">SETTINGS</b></button>
@@ -122,14 +125,24 @@
 <!-- 玄関のふり返り（心の声） -->
 <section id="genkanEnd" class="screen dim" hidden>
   <h2 id="geTitle"></h2>
+  <p id="geStamp"></p>
   <div id="geScore"></div>
   <div id="geList"></div>
   <p id="geBonus"></p>
   <p id="geNext"></p>
   <nav>
-    <button data-act="genkanNext"><b data-en="NEXT DAY (try again)" data-ja="次の日（もう一度）">NEXT DAY (try again)</b></button>
+    <button data-act="genkanNext"><b>TRY AGAIN</b></button>
+    <button data-act="gkBook"><b data-en="REACTION BOOK" data-ja="反応図鑑">REACTION BOOK</b></button>
     <button data-act="quit"><b data-en="TITLE" data-ja="タイトルへ">TITLE</b></button>
   </nav>
+</section>
+
+<!-- 玄関の反応図鑑 -->
+<section id="gkBook" class="screen dim" hidden>
+  <h2><span data-en="REACTION BOOK" data-ja="反応図鑑">REACTION BOOK</span>　<span id="gkBookCount"></span></h2>
+  <p class="lead" data-en="Make a mistake, get a reaction. Reactions you haven’t seen stay as ???." data-ja="まちがえると、反応が見られる。見ていない反応は「？？？」のまま。">Make a mistake, get a reaction. Reactions you haven’t seen stay as ???.</p>
+  <div id="gkBookList"></div>
+  <nav><button data-act="back"><b data-en="BACK" data-ja="もどる">BACK</b></button></nav>
 </section>
 
 <!-- 場面・チェックポイントえらび -->
