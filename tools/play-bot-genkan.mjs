@@ -46,6 +46,9 @@ await p.goto(url + (phone ? '?touch=1' : ''));
 await until(() => document.getElementById('loading').classList.contains('hide'), null, 60000);
 await W(1200); await shot('title');
 await p.click('[data-act=genkan]');
+// はじめの画面で「スタート」を押す（押すまで始まらない）
+const startTap = async name => { await until(() => window.__shosa.gk?.waitStart === true, null, 20000); await W(900); if (name) await shot(name); if (phone) await p.mouse.click(422, 260); else await p.keyboard.press(' '); };
+await startTap('start');
 // 叱られた瞬間を撮る（REACT=1）
 if (process.env.REACT === '1') { let was = false, k = 0; const tick = async () => { try { const r = await ev(() => !!window.__shosa.gk?.reacting); if (r && !was) { await W(700); await p.screenshot({ path: `${out}/react-${++k}.jpg`, quality: 80 }); } was = r; } catch (_) { return; } setTimeout(tick, 120); }; tick(); }
 await until(() => window.__shosa.gk?.phase === 'doma');
@@ -82,6 +85,7 @@ if (skill === 'good') {
   await hold('walk', () => window.__shosa.gk.phase !== 'hall' || window.__shosa.gk.z >= 2.45);
   await until(() => window.__shosa.mode === 'result', null, 30000); await W(800); await shot('day1-end');
   await p.click('[data-act=genkanNext]');
+  await startTap('start-day2');
   await until(() => window.__shosa.gk?.day === 2 && window.__shosa.gk?.phase === 'doma', null, 20000); await W(2600); await shot('day2');
   await tap('greet'); await tap('gHome'); await W(1800); await shot('tadaima');
   await until(() => window.__shosa.gk.dozo, null, 20000); await W(1200);

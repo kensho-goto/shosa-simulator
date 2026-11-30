@@ -64,6 +64,7 @@ const UI = {
   fixShoes: J('Fix your shoes', '靴を直す'), goIn: J('Go inside', '奥へ進む'),
   rotL: J('Turn', '回す'), rotR: J('Turn', '回す'),
   putL: J('Next to Misaki’s', '美咲さんの靴のとなりに置く'), putC: J('Put in the middle', '真ん中に置く'), putR: J('Put on the right edge', '右はしに置く'),
+  start: J('START', 'スタート'), startHint: J('click or press Space', 'クリック／スペースキー'),
   walk: J('Walk', '歩く'), stride: J('Big step', '大またで一歩'), slipOff: J('Take off slippers', 'スリッパをぬぐ'),
 };
 
@@ -76,6 +77,20 @@ function gkHud(ctx) {
     show(on) { root.hidden = !on; document.body.classList.toggle('genkan', on); },
     goal(text) { q('.gk-goal').textContent = text || ''; },
     day(text) { q('.gk-day').textContent = text || ''; },
+    // はじめの画面：日・目的・スタート。押すまで始まらない
+    async start(ctx, day, goal, label, hint) {
+      const el = q('.gk-start');
+      el.innerHTML = `<p class="d">${esc(day)}</p><p class="g">${esc(goal)}</p><p class="s"><b>${esc(label)}</b></p><p class="h">${esc(hint)}</p>`;
+      el.hidden = false; document.body.classList.add('gk-wait');
+      let go = false;
+      const fire = e => { if (e.type === 'keydown' && ![' ', 'Enter'].includes(e.key)) return; if (e.type === 'keydown') e.preventDefault(); go = true; };
+      el.addEventListener('pointerdown', fire); addEventListener('keydown', fire);
+      const off = () => { el.removeEventListener('pointerdown', fire); removeEventListener('keydown', fire); el.hidden = true; document.body.classList.remove('gk-wait'); };
+      ctx.onAbort(off);
+      window.__shosa.gk.waitStart = true;
+      try { await ctx.until(() => go); } finally { off(); window.__shosa.gk.waitStart = false; }
+      ctx.sfx.play('kira', 0.6);
+    },
     banner(text) { const b = q('.gk-banner'); b.innerHTML = text ? `<b>${esc(text)}</b>` : ''; b.className = 'gk-banner'; void b.offsetWidth; if (text) b.className = 'gk-banner show'; },
     // できること（ボタン）。hold は押している間。key はキーボード
     verbs(list) {
@@ -206,8 +221,8 @@ export async function runGenkan(ctx, api) {
   ctx.place(father, -0.36, CY, 4.62, PI, 1);
   ctx.shot([-0.8, 1.62, -1.45], [-0.18, 1.08, 0.4], { fov: 50, cut: true });
   H.goal(T(UI.goal)); H.day(T(UI.day(day)));
-  H.banner(T(UI.day(day)));
-  await ctx.wait(1.2); H.banner(null);
+  await H.start(ctx, T(UI.day(day)), T(UI.goal), T(UI.start), T(UI.startHint));
+  await ctx.wait(0.3);
   if (day > 1) { aside(UI.loop.en, UI.loop.ja, 2.4); await ctx.wait(2.2); }
   mother.lookAt(player); player.lookAt(mother); partner.lookAt(mother);
   ctx.sfx.play('door');
