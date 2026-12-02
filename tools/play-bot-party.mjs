@@ -20,7 +20,7 @@ const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m
 const W = ms => p.waitForTimeout(ms);
 const ev = (f, a) => p.evaluate(f, a);
 const shot = n => p.screenshot({ path: `${out}/${n}.jpg`, quality: 82 });
-await p.addInitScript(l => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l }; localStorage.setItem(k, JSON.stringify(d)); }, lang);
+await p.addInitScript(l => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l, langChosen: true }; localStorage.setItem(k, JSON.stringify(d)); }, lang);
 await p.goto(url + (phone ? '?touch=1' : ''));
 await p.waitForFunction(() => document.getElementById('loading').classList.contains('hide'), null, { timeout: 60000 });
 await W(1500); await shot('00-title');

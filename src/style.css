@@ -627,3 +627,11 @@ body.toon #genkanEnd{background:radial-gradient(ellipse 70% 80% at 50% 50%,rgba(
 #genkanEnd h2 small{display:block;font-size:.5em;color:#ffe2b0;margin-top:2px}
 #gk .gk-verbs.many{gap:4px 16px}
 #gk .gk-verbs.many .vb{font-size:clamp(15px,1.75vw,21px)}
+/* パソコンの横画面（高さが900px まで）：日本語ではメニューが下にはみ出すので、2列に並べる */
+@media (min-height:461px) and (max-height:900px) and (min-aspect-ratio:4/3){
+  #title nav{display:grid;grid-template-columns:minmax(0,400px) minmax(0,300px);grid-template-rows:repeat(4,auto);grid-auto-flow:column;column-gap:44px;align-items:start}
+  body.toon #title .logo .tag{margin-bottom:22px}
+  body.toon #title .logo h1{margin:4px 0 12px}
+  #title .story-links{margin-top:8px}
+  #title .foot{position:static;margin:4px 0 0}
+}

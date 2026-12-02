@@ -475,7 +475,7 @@ function setupMenus() {
     if (a === 'gkDaily') { if (gkData().cleared >= 3) { goFull(); playGenkan('daily'); } }
     if (a === 'gkBook') { backTo = mode === 'result' ? 'genkanEnd' : 'title'; renderGkBook(); showScreen('gkBook'); }
     if (a === 'book') { backTo = mode === 'result' ? 'partyEnd' : 'title'; renderBook(); showScreen('book'); }
-    if (a === 'lang') { data.settings.lang = data.settings.lang === 'ja' ? 'en' : 'ja'; SAVE.save(data); for (const el of document.querySelectorAll('[data-set="lang"]')) el.value = data.settings.lang; applyLang(); }
+    if (a === 'lang') { data.settings.lang = data.settings.lang === 'ja' ? 'en' : 'ja'; data.settings.langChosen = true; SAVE.save(data); for (const el of document.querySelectorAll('[data-set="lang"]')) el.value = data.settings.lang; applyLang(); }
     if (a === 'story') { goFull(); playFrom(0); }
     if (a === 'rush') { goFull(); playFrom(SCENE.steps.findIndex(x => x.id === 'A6'), { only: true }); }
     if (a === 'select') { backTo = mode === 'result' ? 'result' : 'title'; renderSelect(); showScreen('select'); }
@@ -490,7 +490,7 @@ function setupMenus() {
   });
   for (const el of document.querySelectorAll('[data-set]')) {
     const k = el.dataset.set; el.value = data.settings[k];
-    el.addEventListener('input', () => { data.settings[k] = el.type === 'range' ? +el.value : el.value; if (k === 'quality') data.settings.qualityChosen = true; SAVE.save(data); if (k === 'style') { location.reload(); return; } applySettings(); if (k === 'lang') applyLang(); });
+    el.addEventListener('input', () => { data.settings[k] = el.type === 'range' ? +el.value : el.value; if (k === 'quality') data.settings.qualityChosen = true; if (k === 'lang') data.settings.langChosen = true; SAVE.save(data); if (k === 'style') { location.reload(); return; } applySettings(); if (k === 'lang') applyLang(); });
   }
 }
 // スマホ：全画面と横向き（できる機種だけ）

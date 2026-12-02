@@ -1,7 +1,7 @@
 {
-  "name": "SHOSA! — Japanese manners party",
-  "short_name": "SHOSA!",
-  "description": "Meet your partner’s parents in Japan. No hints — read the family.",
+  "name": "所作! — 日本の作法パーティー",
+  "short_name": "所作!",
+  "description": "恋人の親に、ごあいさつ。答えは出ない。家族の反応で気づく。",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
