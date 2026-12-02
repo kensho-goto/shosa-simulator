@@ -206,3 +206,70 @@ export function sockify(actor, { calf = 0 } = {}) {
     m.needsUpdate = true;
   }
 }
+
+// 体の絵柄を頭にそろえる：写真の布の模様・しわを平らな色にし、手や脚の肌を頭と同じ色にする。
+//  ① 手の骨につながる頂点の UV から、もとの肌の色を拾う ② 肌に近い色は、頭の肌の色にぬりかえる
+//  ③ それ以外は、ぼかしてから色の段を減らす（アニメのぬり分けのように）
+export function flattenBody(actor, look, tries = 0) {
+  const meshes = [];
+  actor.model.traverse(o => { if (o.isSkinnedMesh && o.material && !Array.isArray(o.material) && o.material.map && o.material.visible !== false) meshes.push(o); });
+  if (!meshes.length) return;
+  const mat = meshes[0].material, img = mat.map && mat.map.image;
+  if (mat.userData.flat) return;
+  if (!img || !img.width || img.complete === false) { if (tries < 80) setTimeout(() => flattenBody(actor, look, tries + 1), 250); return; }   // 模様の画像の読み込みを待つ
+  const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  // ぼかして細かい模様を消す（小さくして戻す）
+  const sm = document.createElement('canvas'); sm.width = sm.height = 192;
+  sm.getContext('2d').drawImage(img, 0, 0, 192, 192);
+  c.imageSmoothingEnabled = true; c.drawImage(sm, 0, 0, S, S);
+  const blur = c.getImageData(0, 0, S, S);
+  c.drawImage(img, 0, 0, S, S); const orig = c.getImageData(0, 0, S, S);
+  // 手（と、出ていれば脚）の肌の色を拾う
+  const samples = [], legS = [];
+  for (const o of meshes) {
+    const g = o.geometry, uv = g.getAttribute('uv'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+    if (!uv || !si) continue;
+    const hand = o.skeleton.bones.map(b => /_(Hand|Finger\d*)$/.test(b.name)), calf = o.skeleton.bones.map(b => /_Calf$/.test(b.name));
+    for (let i = 0; i < uv.count; i += 3) {
+      let w = 0, wc = 0; for (let k = 0; k < 4; k++) { if (hand[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (calf[si.getComponent(i, k)]) wc += sw.getComponent(i, k); }
+      if (w < 0.7 && wc < 0.8) continue;
+      let u = uv.getX(i) % 1, v = uv.getY(i) % 1; if (u < 0) u += 1; if (v < 0) v += 1;
+      const x = Math.min(S - 1, Math.floor(u * S)), y = Math.min(S - 1, Math.floor((mat.map.flipY ? 1 - v : v) * S));
+      const j = (y * S + x) * 4; (w >= 0.7 ? samples : legS).push([blur.data[j], blur.data[j + 1], blur.data[j + 2]]);
+    }
+  }
+  const med = (L, k) => { const a = L.map(s => s[k]).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+  const ref = samples.length > 20 ? [med(samples, 0), med(samples, 1), med(samples, 2)] : null;
+  let leg = legS.length > 20 ? [med(legS, 0), med(legS, 1), med(legS, 2)] : null;
+  if (leg && (!ref || Math.abs(leg[0] - ref[0]) + Math.abs(leg[1] - ref[1]) + Math.abs(leg[2] - ref[2]) > 110 || !(leg[0] > leg[1]))) leg = null;   // ズボンの色は肌にしない
+  const isSkin = (r, g, bl, R0, th) => R0 && Math.abs(r - R0[0]) + Math.abs(g - R0[1]) + Math.abs(bl - R0[2]) < th && r > g && g >= bl - 8;
+  const sR = parseInt(look.skin.slice(1, 3), 16), sG = parseInt(look.skin.slice(3, 5), 16), sB = parseInt(look.skin.slice(5, 7), 16);
+  const out = c.createImageData(S, S), d = out.data, b = blur.data, od = orig.data;
+  // 似た色をまとめる（k-means で 7 色の絵の具にする）。ぼかした色で分けるので、境目がなめらか
+  const pal = [], px = [];
+  for (let j = 0; j < b.length; j += 4 * 61) px.push([b[j], b[j + 1], b[j + 2]]);
+  for (let k = 0; k < 7; k++) pal.push(px[Math.floor((k + 0.5) / 7 * px.length)].slice());
+  const near = (r, g, bb) => { let bi = 0, bd = 1e9; for (let k = 0; k < pal.length; k++) { const p = pal[k], dd = (p[0] - r) ** 2 + (p[1] - g) ** 2 + (p[2] - bb) ** 2; if (dd < bd) { bd = dd; bi = k; } } return bi; };
+  for (let it = 0; it < 8; it++) {
+    const sum = pal.map(() => [0, 0, 0, 0]);
+    for (const p of px) { const k = near(p[0], p[1], p[2]); sum[k][0] += p[0]; sum[k][1] += p[1]; sum[k][2] += p[2]; sum[k][3]++; }
+    sum.forEach((v, k) => { if (v[3]) pal[k] = [v[0] / v[3], v[1] / v[3], v[2] / v[3]]; });
+  }
+  // 近い色どうしは1色にまとめる（同じ服が2色に割れないように）
+  for (let a = 0; a < pal.length; a++) for (let bq = a + 1; bq < pal.length; bq++) {
+    const A = pal[a], B = pal[bq];
+    if (A && B && Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]) + Math.abs(A[2] - B[2]) < 80) { pal[a] = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2]; pal.splice(bq, 1); bq = a; }
+  }
+  for (let j = 0; j < d.length; j += 4) {
+    const r = b[j], g = b[j + 1], bl = b[j + 2];   // 肌もぼかした色で見分ける（まだらにしない）
+    if (isSkin(r, g, bl, ref, 85) || isSkin(r, g, bl, leg, 70)) { d[j] = sR; d[j + 1] = sG; d[j + 2] = sB; }
+    else { const p = pal[near(b[j], b[j + 1], b[j + 2])]; d[j] = p[0]; d[j + 1] = p[1]; d[j + 2] = p[2]; }
+    d[j + 3] = 255;
+  }
+  c.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = mat.map.colorSpace; tex.flipY = mat.map.flipY; tex.wrapS = mat.map.wrapS; tex.wrapT = mat.map.wrapT; tex.anisotropy = 4;
+  for (const o of meshes) { o.material.map = tex; o.material.color.set('#ffffff'); o.material.normalMap = null; o.material.userData.flat = true; o.material.needsUpdate = true; }
+  actor.flat = { ref, leg, n: samples.length };
+}

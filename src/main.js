@@ -1,7 +1,7 @@
 // 本体：読み込み → タイトル → 場面を進める → 結果。やり直し・保存・設定。
 import * as THREE from 'three';
 import { createRenderer, loadEnvironment, CameraRig } from './render.js';
-import { toonify, CartoonHead, LOOKS, outlineRenderer, sockify } from './toon.js';
+import { toonify, CartoonHead, LOOKS, outlineRenderer, sockify, flattenBody } from './toon.js';
 import { buildHouse, GENKAN } from './env.js';
 import { loadModels, Actor } from './actor.js';
 import { Prop, floorHeight, makeShoe, makeGift, makeBag, makeCup, makeSaucer, makeCloth, makeStain } from './props.js';
@@ -76,6 +76,7 @@ function applyToon() {
   toonCache = toonify(R.scene);
   // 家の中なので、みんな靴下（美咲さんはブーツなので、すねの下まで）
   for (const [k, a] of Object.entries(actors)) sockify(a, { calf: k === 'partner' ? 0.22 : 0 });
+  if (data.settings.flatBody !== '0') for (const [k, a] of Object.entries(actors)) { try { flattenBody(a, LOOKS[k]); } catch (e) { console.warn('flattenBody', e); } }
   for (const p of Object.values(props)) if (p.mats) p.mats = p.mats.map(m => toonCache.get(m) || m);
   const fx = outlineRenderer(r);
   R.ao.enabled = false;
