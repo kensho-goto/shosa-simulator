@@ -222,6 +222,21 @@ function gkHud(ctx) {
   return H;
 }
 
+// ================= マンガの湯気（白いもくもく・ふち線つき） =================
+let STEAM = null;
+function steamPool(ctx) {
+  if (STEAM) return STEAM;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+  const blobs = [[64, 70, 30], [40, 74, 22], [88, 74, 22], [52, 50, 22], [78, 50, 20]];
+  c.fillStyle = '#2a1608'; for (const [x, y, r] of blobs) { c.beginPath(); c.arc(x, y, r + 5, 0, PI * 2); c.fill(); }
+  c.fillStyle = '#ffffff'; for (const [x, y, r] of blobs) { c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); }
+  c.fillStyle = '#e6eef5'; for (const [x, y, r] of blobs) { c.beginPath(); c.arc(x + r * 0.25, y + r * 0.3, r * 0.55, 0, PI * 2); c.fill(); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  STEAM = [];
+  for (let i = 0; i < 6; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })); m.visible = false; m.userData.noToon = true; ctx.R.scene.add(m); STEAM.push(m); }
+  return STEAM;
+}
+
 // ================= 花びら（見事の時に舞う） =================
 let PETALS = null;
 function petals(ctx, at, n = 26) {
@@ -309,6 +324,7 @@ export async function runGenkan(ctx, api) {
     const a = A[who]; a.s.smile = Math.max(a.s.smile, g >= 2 ? 0.8 : 0.5); a.gesture('nod', 0.9);
     if (g >= 3) {
       ctx.slowmo(0.4, 0.5); ctx.sfx.play('best', 0.9); ctx.sfx.music && ctx.sfx.music.lift();
+      { const r = ctx.rig, f0 = r.goalFov; r.goalFov = f0 - 5; setTimeout(() => { if (r.goalFov === f0 - 5) r.goalFov = f0; }, 650); }   // ぐっと寄る
       petals(ctx, player.headPos().lerp(a.headPos(), 0.5).add(V3(0, 0.25, 0)));
       H.word(a, word || T(UI.best), 'best', 1.6);
     } else if (g === 2) { ctx.sfx.play('good', 0.7); H.word(a, word || T(UI.good) + '♪', 'good', 1.3); }
@@ -316,13 +332,13 @@ export async function runGenkan(ctx, api) {
   };
   const loseGaman = () => {
     if (sentOff) return;
-    gaman = Math.max(0, gaman - 1); st.gaman = gaman; H.gaman(gaman, true);
+    gaman = Math.max(0, gaman - 1); st.gaman = gaman; H.gaman(gaman, true); if (ctx.sfx.music) ctx.sfx.music.setMode(gaman <= 2 ? 'tense' : 'calm');
     if (gaman === 0) { sentOff = true; st.sentOff = true; react('father', 'kaere', false, true); }
   };
   // 場面が変わると、がまんが1つ戻る（はじめての人も、先の作法まで見られるように）
   const heal = () => {
     if (sentOff || gaman >= GAMAN) return;
-    gaman += 1; st.gaman = gaman; H.gaman(gaman, false, true); ctx.sfx.play('chimeLo', 0.4);
+    gaman += 1; st.gaman = gaman; H.gaman(gaman, false, true); ctx.sfx.play('chimeLo', 0.4); if (ctx.sfx.music) ctx.sfx.music.setMode(gaman <= 2 ? 'tense' : 'calm');
   };
   const chk = () => { if (sentOff) throw new SentOff(); };
   const U = f => ctx.until(dt => sentOff || f(dt));
@@ -340,7 +356,7 @@ export async function runGenkan(ctx, api) {
   addEventListener('pointerdown', onSkip, true); addEventListener('keydown', onSkip, true);
   ctx.onAbort(() => { removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); });
   // カメラの向きを選ぶ：壁・戸・靴箱・人でさえぎられない向きを、斜めの順にためす
-  const ray = new THREE.Raycaster(), roots = new Set(Object.values(A).map(a => a.root));
+  const ray = new THREE.Raycaster(); ray.camera = ctx.R.camera; const roots = new Set(Object.values(A).map(a => a.root));
   const blocker = o => { if (!o.isMesh || o.isSkinnedMesh || o.isSprite || !o.visible) return false; for (let q = o; q; q = q.parent) { if (roots.has(q)) return false; if (!q.visible) return false; } return true; };
   const clear = (from, to) => { const d = to.clone().sub(from), Ln = d.length(); ray.set(from, d.normalize()); ray.far = Ln + 0.05; return !ray.intersectObjects(ctx.R.scene.children, true).some(h => blocker(h.object) && h.distance > 0.12); };
   const others = actor => Object.values(A).filter(a => a !== actor && a.root.visible);
@@ -354,6 +370,16 @@ export async function runGenkan(ctx, api) {
     }
     return f0.clone();
   };
+  const oops = async () => {
+    const hd = player.headPos(), fw = V3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), rt = V3(fw.z, 0, -fw.x);
+    const f = camDir(player, hd, fw, rt, 0);
+    const lw0 = player.s.lookW, lk0 = player.s.look; player.lookAt(V3(hd.x + f.x, hd.y - 0.05, hd.z + f.z), 1);
+    const w0 = player.s.worry; player.s.worry = 1; player.s.smile = 0;
+    ctx.shot(hd.clone().addScaledVector(f, 0.85).add(V3(0, 0.05, 0)).toArray(), hd.clone().add(V3(0, 0.02, 0)).toArray(), { fov: 36, cut: true });
+    H.mark(player, '💦', 0.9); ctx.sfx.play('awk', 0.6);
+    let t = 0; await ctx.until(dt => (t += dt) > 0.75 || (skip && t > 0.2));
+    player.s.worry = w0; player.lookAt(lk0, lw0);
+  };
   const bigReact = async (actor, key) => {
     const S = SHOUT[key]; if (!actor || !actor.cartoon || !S) return;
     const joy = !!S.joy, n = seen[key] || 0, first = !n, again = (st.shown = st.shown || {})[key];
@@ -361,7 +387,7 @@ export async function runGenkan(ctx, api) {
     const text = S.v[n % S.v.length];
     const short = !!again && key !== 'kaere';                       // 同じ日に2回目なら短く
     const DUR = short ? 1.0 : 1.75, DEC = DUR - 0.3, PEAK = short ? 1.45 : 1.75;
-    reacting = true; skip = false; st.reacting = true; document.body.classList.add('gk-react'); clearTimeout(tipT); if (tipEl) tipEl.className = 'gk-tip';
+    reacting = true; skip = false; st.reacting = true; document.body.classList.add('gk-react'); if (ctx.sfx.music) { ctx.sfx.music.duck(true); if (joy) ctx.sfx.music.lift(8); } clearTimeout(tipT); if (tipEl) tipEl.className = 'gk-tip';
     const rig = ctx.rig, prev = { pos: rig.goalPos.clone(), look: rig.goalLook.clone(), fov: rig.goalFov, follow: rig.follow, speed: rig.speed };
     const head = actor.headPos(), f0 = V3(Math.sin(actor.yaw), 0, Math.cos(actor.yaw));
     const right = V3(f0.z, 0, -f0.x), toP = player.pos.clone().sub(actor.pos), sg = actor === player ? 0 : Math.sign(toP.dot(right)) || 1;
@@ -376,25 +402,44 @@ export async function runGenkan(ctx, api) {
     shoutEl.className = 'gk-shout' + (joy ? ' joy' : ''); void shoutEl.offsetWidth;
     shoutEl.innerHTML = `<b>${esc(T(text))}</b>`; shoutEl.className = 'gk-shout show' + (joy ? ' joy' : '') + (key === 'kaere' ? ' big' : '');
     if (first && newEl) { newEl.textContent = T(UI.newShout); newEl.className = 'gk-new'; void newEl.offsetWidth; newEl.className = 'gk-new show'; }
-    const puffs = joy ? [] : K.smoke.slice(0, 6);
-    puffs.forEach((p, i) => { p.visible = true; p.userData.t = -i * 0.12; p.material.opacity = 0; p.material.toneMapped = false; });
+    const puffs = joy ? [] : steamPool(ctx);
+    puffs.forEach((p, i) => { p.visible = true; p.userData.t = -i * 0.12; p.material.opacity = 0; });
+    // 反応ごとの体の動き（指さす・のけぞる・地団駄・頭をかかえる・眼鏡がずれる・どん）
+    const ANIM = { shallow: 'point', noBow: 'point', noName: 'point', shoesLeft: 'point', shoesIn: 'point', shoesMid: 'point', shoesSide: 'point', phone: 'point', deep: 'lean', pingpong: 'lean', giftEarly: 'lean', bare: 'lean', stuck: 'stomp', noDozo: 'stomp', bonk: 'head', back: 'face', long: 'shiver', melt: 'head', shikii: 'glasses', slippers: 'slam', kaere: 'slam' };
+    const anim = ANIM[key] || (joy ? 'joy' : 'point'), y0a = actor.pos.y, cg = actor.cartoon;
+    const side = V3(Math.cos(actor.yaw), 0, -Math.sin(actor.yaw));
+    if (anim === 'point') actor.reach('R', player.headPos().add(V3(0, -0.15, 0)));
+    if (anim === 'head') { actor.reach('L', actor.headPos().addScaledVector(side, 0.12).add(V3(0, 0.08, 0))); actor.reach('R', actor.headPos().addScaledVector(side, -0.12).add(V3(0, 0.08, 0))); }
+    if (anim === 'face') { actor.reach('L', actor.headPos().addScaledVector(side, 0.05).add(V3(0, -0.02, 0)).addScaledVector(f0, 0.12)); actor.reach('R', actor.headPos().addScaledVector(side, -0.05).add(V3(0, -0.02, 0)).addScaledVector(f0, 0.12)); }
     let t = 0;
     await ctx.until(dt => {
       t += dt; if (skip && t > 0.35 && t < DEC) t = DEC;
+      if (!joy && t < 0.6 && ctx.sfx.voice) ctx.sfx.voice(actor.name, 2.2);   // 叫ぶ声（言葉に聞こえない）
       const u = Math.min(1, t / 0.18), pop = u < 1 ? 1 + (PEAK - 1) * Math.sin(u * PI / 2) : PEAK + Math.sin(t * 22) * 0.05 * Math.max(0, 1 - t);
       Gh.scale.copy(s0).multiplyScalar(t < DEC ? pop : 1 + (PEAK - 1) * Math.max(0, 1 - (t - DEC) / 0.25));
       skin.color.copy(c0).lerp(red, Math.min(1, t / 0.25) * (t < DEC ? 1 : Math.max(0, 1 - (t - DEC) / 0.25)));
       if (!joy) rig.shake = Math.max(rig.shake, t < 0.5 ? 0.045 : 0.01);
       const hp = actor.headPos();
-      puffs.forEach((p, i) => { p.userData.t += dt; const qq = p.userData.t; if (qq < 0) return; p.position.set(hp.x + (i % 2 ? 0.1 : -0.1) + Math.sin(qq * 5 + i) * 0.03, hp.y + 0.16 + qq * 0.5, hp.z); p.scale.setScalar(2.6 + qq * 4.5); p.material.opacity = Math.max(0, 0.75 - qq * 0.6); });
+      puffs.forEach((p, i) => { p.userData.t += dt; const qq = p.userData.t; if (qq < 0) return; p.position.set(hp.x + (i % 2 ? 0.14 : -0.14) * (1 + qq) + Math.sin(qq * 5 + i) * 0.03, hp.y + 0.22 + qq * 0.42, hp.z); p.scale.setScalar(0.12 + qq * 0.16); p.material.opacity = Math.max(0, Math.min(1, qq * 6) * (1 - qq * 0.75)); });
+      const env = t < DEC ? Math.min(1, t / 0.15) : Math.max(0, 1 - (t - DEC) / 0.25);
+      if (anim === 'lean') actor.s.lean = -0.32 * env;
+      if (anim === 'stomp' || anim === 'slam') actor.pos.y = y0a + Math.abs(Math.sin(t * (anim === 'slam' ? 10 : 15))) * (anim === 'slam' ? 0.06 : 0.035) * env;
+      if (anim === 'slam' && t < 0.15) rig.shake = Math.max(rig.shake, 0.06);
+      if (anim === 'shiver') actor.s.wobble = env;
+      if (anim === 'glasses' && cg && cg.glasses) cg.glasses.forEach((m, k) => { m.position.y = cg.glassesY[k] - 0.034 * env; });
+      if (anim === 'joy') actor.pos.y = y0a + Math.max(0, Math.sin(t * 9)) * 0.03 * env;
       return t >= DUR;
     });
     Gh.scale.copy(s0); skin.color.copy(c0); puffs.forEach(p => { p.visible = false; });
+    actor.pos.y = y0a; actor.s.lean = 0; actor.s.wobble = 0; actor.reach('L', null); actor.reach('R', null);
+    if (cg && cg.glasses) cg.glasses.forEach((m, k) => { m.position.y = cg.glassesY[k]; });
+    // 自分の「しまった」顔を一瞬（失敗の笑いが倍になる）。同じ日の2回目からは出さない
+    if (!joy && !short && key !== 'kaere' && actor !== player && !skip) await oops();
     shoutEl.className = 'gk-shout'; shoutEl.innerHTML = ''; if (newEl) newEl.className = 'gk-new';
     actor.lookAt(look0, lookW0); actor.s.anger = 0; actor.s.worry = joy ? 0 : 0.4; actor.s.smile = joy ? 0.6 : 0; if (ctx.talking === actor.name) ctx.talking = tk0 || null;
     if (prev.follow) { rig.follow = prev.follow; rig.speed = prev.speed; rig.goalFov = prev.fov; }
     else rig.shot(prev.pos.toArray(), prev.look.toArray(), { fov: prev.fov, cut: true });
-    document.body.classList.remove('gk-react'); reacting = false; skip = false; st.reacting = false;
+    document.body.classList.remove('gk-react'); reacting = false; skip = false; st.reacting = false; if (ctx.sfx.music) ctx.sfx.music.duck(false);
     if (S.tip && n < 2) tipQ.push([S.ic, T(S.tip)]);     // はじめの2回だけ、なぜかを1行で（遊びは止めない）
     if (queued <= 1 && tipQ.length) { showTip(tipQ.slice(-3)); tipQ.length = 0; }   // 反応が続く時は、全部終わってからまとめて
   };
@@ -410,7 +455,10 @@ export async function runGenkan(ctx, api) {
   let queued = 0;
   const react = (who, key, _j, force) => { if (sentOff && !force) return reactQ; queued++; reactQ = reactQ.then(() => bigReact(A[who], key)).finally(() => { queued--; }); return reactQ; };
   ctx.onAbort(() => { document.body.classList.remove('gk-react'); if (shoutEl) shoutEl.innerHTML = ''; });
-  const say = (who, en, ja, sec = 2.2) => { ctx.hud.say(T(NAME[who]), L === 'ja' ? ja : en, sec + 0.3); ctx.talking = who; };
+  // しゃべり音：台詞の長さぶん、その人の高さで鳴らす
+  let vWho = null, vLeft = 0;
+  ctx.every(dt => { if (vLeft > 0 && vWho && !reacting) { vLeft -= dt; if (Math.random() < 0.75) ctx.sfx.voice && ctx.sfx.voice(vWho); } });
+  const say = (who, en, ja, sec = 2.2) => { ctx.hud.say(T(NAME[who]), L === 'ja' ? ja : en, sec + 0.3); ctx.talking = who; vWho = who; vLeft = Math.min(sec * 0.85, L === 'ja' ? ja.length * 0.075 : en.length * 0.032); };
   const talk = async (who, en, ja, sec = 2.2) => {
     say(who, en, ja, sec); skipTalk = false; let t = 0;
     await ctx.until(dt => (t += dt) >= sec || (skipTalk && t > 0.3));
@@ -474,6 +522,7 @@ export async function runGenkan(ctx, api) {
   H.goal(T(UI.goal) + (giftType ? '　' + T(J(giftType === 'ice' ? '(Carrying: ice cream)' : '(Carrying: yōkan)', giftType === 'ice' ? '（持ち物：アイスの手土産）' : '（持ち物：ようかんの手土産）')) : '')); H.day(T(UI.day(V, day)));
   const notes = [V.note && T(V.note), giftType && T(UI.giftNote(giftType)), V.free && V.bare && T(VISITS[3].note), V.free && !V.demo && T(VISITS[1].note), V.n === 5 && T(VISITS[3].note), V.n === 5 && T(VISITS[1].note)].filter(Boolean);
   await H.start(ctx, T(V.free ? VISIT_FREE.name : UI.visit(V)), `${V.free ? '' : T(V.name) + '　'}${T(UI.dayOnly(day))}`, T(UI.goal), notes.join(' ／ '), T(UI.start), T(UI.startHint));
+  const music = ctx.sfx.music; if (music) { music.setMode('calm'); music.start(); ctx.onAbort(() => music.stop(0.3)); }
   if (day > 1) aside(UI.loop.en, UI.loop.ja, 2.0);
   mother.lookAt(player); player.lookAt(mother); if (V.demo) partner.lookAt(mother);
   ctx.sfx.play('door');
@@ -510,8 +559,10 @@ export async function runGenkan(ctx, api) {
       if (okD && okL && !queued) praise('mother', Math.min(gd, gl) >= 3 ? 3 : Math.max(2, Math.min(gd, gl)), gd === 3 && gl === 3 ? T(UI.sync) : null);
     };
     let rustleAt = 0;
+    const camA = V3(-0.8, 1.62, -1.45), camB = V3(-0.62, 1.52, -1.18);
     const stopHook = ctx.every(dt => {
       if (reacting || sentOff) { pip.update(dt, false, player); return; }
+      if (!ctx.rig.follow && !stepped) ctx.rig.goalPos.lerpVectors(camA, camB, Math.min(1, Tm / 12)), ctx.rig.speed = 1.2;   // ゆっくり寄っていく
       Tm += dt; st.dozo = dozo; st.momBow = mother.s.bow; st.myBow = player.s.bow; st.mb = mb.st; st.Tm = Tm;
       if (mb.st === 'wait' && Tm >= momStart) { mb.st = 'down'; mb.downAt = Tm; }
       if (mb.st === 'down') { mother.s.bow = Math.min(mb.depth, mother.s.bow + 45 * dt); if (mother.s.bow >= mb.depth) { mb.st = 'hold'; mb.t = 0; } }
@@ -680,6 +731,7 @@ export async function runGenkan(ctx, api) {
           shoeL.obj.visible = shoeR.obj.visible = true; shoeL.free = shoeR.free = false;
           shoeL.pos.set(-0.2, G, -0.18); shoeL.obj.rotation.set(0, 0.25, 0);
           shoeR.pos.set(-0.05, G, -0.24); shoeR.obj.rotation.set(0, -0.2, 0);
+          ctx.tween(0.25, u => { shoeL.pos.y = G + (1 - u) * 0.06; shoeR.pos.y = G + Math.max(0, 1 - u * 1.3) * 0.06; }).then(() => ctx.sfx.play('step', 0.4));
           record('faceFront', true, 'mother', 'He came up facing me. Nice and natural.', '前を向いて、すっと上がったわね。', null, dev < 0.35 ? 3 : 2);
         }
       }
@@ -701,9 +753,12 @@ export async function runGenkan(ctx, api) {
       for (const [s, x] of [[pshoeL, 0.33], [pshoeR, 0.46]]) { s.obj.visible = true; s.free = false; s.pos.set(x, G, -0.2); s.obj.rotation.set(0, 0, 0); }
       partner.yaw = PI - 0.5; partner.s.seatedTarget = 1;
       await ctx.wait(0.8);
-      ctx.sfx.play('set', 0.5);
-      for (const [s, x] of [[pshoeL, px[0]], [pshoeR, px[1]]]) { s.pos.set(x, G, -0.24); s.obj.rotation.set(0, PI, 0); }
-      await ctx.wait(0.5); partner.s.seatedTarget = 0;
+      // 手で靴を持って、くるっと回して、はしへ（瞬間移動しない）
+      partner.reach('R', V3(0.4, G + 0.05, -0.2));
+      const pf = [pshoeL.pos.clone(), pshoeR.pos.clone()];
+      await ctx.tween(0.55, u => { const e = u * u * (3 - 2 * u); [[pshoeL, 0], [pshoeR, 1]].forEach(([sh, i]) => { sh.pos.lerpVectors(pf[i], V3(px[i], G, -0.24), e); sh.pos.y = G + Math.sin(u * PI) * 0.05; sh.obj.rotation.set(0, PI * e, 0); }); });
+      ctx.sfx.play('set', 0.5); partner.reach('R', null);
+      await ctx.wait(0.3); partner.s.seatedTarget = 0;
       await ctx.wait(0.6); partner.yaw = 0.3;
     })() : Promise.resolve();
     if (!V.demo) for (const [s, x] of [[pshoeL, px[0]], [pshoeR, px[1]]]) { s.obj.visible = true; s.free = false; s.pos.set(x, G, -0.24); s.obj.rotation.set(0, PI, 0); }
@@ -735,6 +790,7 @@ export async function runGenkan(ctx, api) {
       let yaw = (shoeL.obj.rotation.y + shoeR.obj.rotation.y) / 2;
       const setPair = () => { for (const [s, dx] of [[shoeL, -0.06], [shoeR, 0.06]]) { s.pos.set(c.x + Math.cos(yaw) * dx, G, c.z - Math.sin(yaw) * dx); s.obj.rotation.set(0, yaw, 0); } };
       setPair(); ctx.sfx.play('rustle', 0.5);
+      const stopReach = ctx.every(() => { player.reach('R', V3(c.x, G + 0.06, c.z)); });
       // カメラは戸の側から家の中を見ている：画面の左＝+x（靴箱の側）、右＝-x
       H.verbs([{ id: 'rotL', label: UI.rotL, key: 'q', hold: true, icon: '⟲' }, { id: 'rotR', label: UI.rotR, key: 'e', hold: true, icon: '⟳' },
         { id: 'movL', label: UI.movL, key: 'a', hold: true, icon: '◀' }, { id: 'movR', label: UI.movR, key: 'd', hold: true, icon: '▶' },
@@ -750,7 +806,7 @@ export async function runGenkan(ctx, api) {
       });
       chk();
       H.verbs([]);
-      ctx.sfx.play('set', 0.6);
+      ctx.sfx.play('set', 0.6); stopReach(); player.reach('R', null);
       shoesOk = judgeShoes(yaw, c.x);
       await ctx.wait(0.4); player.s.seatedTarget = 0;
       if (!shoesOk) { await reactQ; chk(); await momFixShoes(Math.abs(c.x + 0.1) <= 0.24); } else await ctx.wait(0.4);
@@ -860,7 +916,7 @@ export async function runGenkan(ctx, api) {
     await ctx.wait(1.6);
     res = result();
   }
-  stopBag(); if (bag) bag.visible = false; partner.root.visible = true;
+  stopBag(); if (bag) bag.visible = false; partner.root.visible = true; if (music) music.stop(1.2);
   removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true);
   H.verbs(null); H.show(false);
   return res;

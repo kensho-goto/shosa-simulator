@@ -8,7 +8,7 @@ import { Prop, floorHeight, makeShoe, makeGift, makeBag, makeCup, makeSaucer, ma
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Touch, isTouch } from './touch.js';
-import { Sound } from './audio.js';
+import { Sound, Music } from './audio.js';
 import { Runner, Story, Abort, grade } from './story.js';
 import * as SAVE from './save.js';
 import { SCENE, STEPS, FINDS } from './sceneA.js';
@@ -27,6 +27,7 @@ hud.input = input;
 const touch = new Touch(input, { onPause: () => { if (mode === 'play') togglePause(); } });
 hud.touch = touch;
 const sfx = new Sound();
+sfx.music = new Music(sfx);
 const runner = new Runner();
 const story = new Story(FINDS);
 const NAMES = { father: '父', mother: '母', partner: '美咲', player: 'あなた' };

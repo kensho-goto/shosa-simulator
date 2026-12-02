@@ -134,8 +134,10 @@ export class CartoonHead {
     }
     if (look.glasses) {
       const fr = basicM('#3b2a1e');
-      for (const x of [-1, 1]) { const r = add(new THREE.TorusGeometry(0.036, 0.0035, 8, 28), fr, x * 0.046, 0.016, R * 0.86 + 0.034); }
-      add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.022, 6), fr, 0, 0.022, R * 0.86 + 0.036).rotation.z = Math.PI / 2;
+      this.glasses = [];
+      for (const x of [-1, 1]) { const r = add(new THREE.TorusGeometry(0.036, 0.0035, 8, 28), fr, x * 0.046, 0.016, R * 0.86 + 0.034); this.glasses.push(r); }
+      const br = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.022, 6), fr, 0, 0.022, R * 0.86 + 0.036); br.rotation.z = Math.PI / 2; this.glasses.push(br);
+      this.glassesY = this.glasses.map(m => m.position.y);
     }
     B.Head.attach(G);
     this.tmp = new THREE.Vector3();

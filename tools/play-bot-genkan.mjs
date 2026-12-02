@@ -113,7 +113,7 @@ for (let round = 0; round < (CHAIN ? 9 : 1); round++) {
   await ev(() => { window.__idle = 0; window.__playT = 0; let last = performance.now(); const f = () => { const n = performance.now(), d = (n - last) / 1000; last = n; const g = window.__shosa.gk; if (g && window.__shosa.mode !== 'result') { window.__playT += d; if (!(g.verbs || []).length || document.body.classList.contains('gk-react')) window.__idle += d; } window.__idleRaf = requestAnimationFrame(f); }; f(); });
   try {
     if (skill === 'good') await playGood(tag); else if (skill === 'funny') await playFunny(tag); else await playNaive(tag);
-  } catch (e) { console.log('step error:', e.message.slice(0, 120), await gk()); }
+  } catch (e) { console.log('step error:', e.message.slice(0, 120), await gk(), errs.slice(0, 5)); }
   await until(() => window.__shosa.mode === 'result', null, 40000); await W(1200); await shot(`${tag}-end`);
   const r = await ev(() => window.__shosa.result); const idle = await ev(() => window.__idle), playT = await ev(() => window.__playT);
   log.push({ visit: r.visit, day: r.day, ok: `${r.ok}/${r.total}`, score: `${r.score}/${r.maxScore}`, best: r.best, idle: +idle.toFixed(1), playT: +playT.toFixed(1), pass: r.pass, sentOff: r.sentOff, gift: g.gift, bare: g.bare, demo: g.demo, miss: Object.entries(r.rec).filter(([, v]) => !v.ok).map(([k]) => k), newSeen: r.newSeen });
