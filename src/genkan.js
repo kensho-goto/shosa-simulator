@@ -2,7 +2,7 @@
 //  ・目的だけははっきり見せる（お父さんの待つ和室まで、いい印象で上がる）。線・数字・正解の言葉は出さない。
 //  ・ボタンは「できること」だけ（お辞儀・話す・上がる・向きを変える・持ち物・渡す・しゃがむ・歩く・一歩・スリッパ）。
 //    ボタンの名前から答えが読めないようにする（ふざけた選択肢・答えの書いてある選択肢を置かない）。
-//  ・訪問 1〜5：同じ玄関でも、日ごとに条件がちがう（手本なし・手土産・はだし・総しあげ）。合格するまで同じ訪問をくり返す。
+//  ・訪問 1〜7：1＝あいさつだけ・2＝靴まで・3＝和室まで、と少しずつ増え、4〜7は条件がちがう（手本なし・手土産・はだし・総しあげ）。合格するまで同じ訪問をくり返す。
 //    くり返すたびに、お母さんの間・美咲さんの靴の位置・言葉の並びが少し変わる（覚えた順番だけでは通らない）。
 //  ・「がまん」が4つ切れると、お父さんに追い返される（その日はそこで終わり）。
 //  ・まちがえると、その人が大げさに叫ぶ（反応）。反応は図鑑に集まる。見ていない反応は「？」のまま。
@@ -19,8 +19,12 @@ const PI = Math.PI, G = GENKAN.y, CY = 0.07;
 const yawErr = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const J = (en, ja) => ({ en, ja });
-const rnd = (a, b) => a + Math.random() * (b - a);
-const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// くじ：ふだんは毎回ちがう。「今日のお題」は日付から決まる（同じ日は、だれが遊んでも同じ条件）
+let rand = Math.random;
+const seeded = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const rnd = (a, b) => a + rand() * (b - a);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const GAMAN = 4;          // がまん（4つ切れたら追い返される）
 
 // ================= 気づける作法 =================
@@ -55,19 +59,46 @@ export const RULES = [
   { id: 'socks', name: J('No bare feet indoors', 'はだしで上がらない'),
     why: J('Going barefoot into someone’s home is considered rude. On a sandal day, bring socks and put them on at the door before you step up.', 'よその家に、はだしで上がるのは失礼とされる。サンダルの日は靴下を持って行き、上がる前に玄関ではく。') ,
     src: [['ゼクシィ 夏の親あいさつマナークイズ（岩下宣子 監修）', 'https://zexy.net/article/app002007021/'], ['nippon.com 靴を脱ぐ「玄関」は家の結界！', 'https://www.nippon.com/ja/guide-to-japan/gu020004/']] },
+  // ---- 和室（訪問8） ----
+  { id: 'zabuton', name: J('The cushion: wait, and never step on it', '座布団は、すすめられてから・ふまない'),
+    why: J('A floor cushion (zabuton) is set out for you — but don’t use it yet. Sit on the tatami near the door, greet, and move onto it only when they offer. Never stand or walk on it.', '座布団があっても、すぐには使わない。入口に近い畳に座ってあいさつし、「どうぞ」とすすめられてから上がる。座布団は、ふまない・上に立たない。'),
+    src: [['ゼクシィ 訪問先での「礼儀作法」と「立ち居振る舞い」', 'https://zexy.net/newlife/manual/mns_okuri/chapter3.html'], ['日常のマナー 和室の席次と振る舞い（kpc.or.jp）', 'https://www.kpc.or.jp/manner/manner201505/']],
+    note: J('Some guides say to wait beside the cushion. If they tell you to use it right away, it’s fine to.', '座布団の横で待つ、という説明もある。すぐ使うように言われたら、使ってよい。') },
+  { id: 'seatedGreet', name: J('The real greeting: seated, in full', 'ちゃんとしたあいさつは、座ってから'),
+    why: J('At the door you kept it short. Now, kneeling on the tatami, give the full greeting: your name, and thanks for having you.', '玄関では短く。部屋では、畳に座ってから、名前と、招いてもらったお礼をきちんと言う。'),
+    src: [['ゼクシィ 訪問先での「礼儀作法」と「立ち居振る舞い」', 'https://zexy.net/newlife/manual/mns_okuri/chapter3.html'], ['MOTTAINAI 日常のマナー 訪問編④「和室に通されたら」', 'https://www.mottainai.info/posts/20160726/']] },
+  { id: 'seatedBow', name: J('A seated bow, off the cushion', '座ったお辞儀は、畳の上で'),
+    why: J('Kneeling, put your hands on the tatami and bow. Do it on the tatami — bowing while sitting on the cushion is considered rude.', '正座のまま、両手を畳について頭を下げる。座布団に乗ったままのお辞儀は失礼とされる。'),
+    src: [['日常のマナー 和室の席次と振る舞い（kpc.or.jp）', 'https://www.kpc.or.jp/manner/manner201505/'], ['ゼクシィ 訪問先での「礼儀作法」と「立ち居振る舞い」', 'https://zexy.net/newlife/manual/mns_okuri/chapter3.html']] },
+  { id: 'giftHand', name: J('Gift: out of the bag, front facing them', '手土産は袋から出し、正面を相手へ'),
+    why: J('The paper bag is only for carrying. Take the gift out, turn it so the front faces them, and offer it with both hands. The bag goes home with you.', '紙袋は持ち運び用。中から出して、相手から正面が見える向きに回し、両手で差し出す。袋は持ち帰る。'),
+    src: [['All About 手土産の渡し方', 'https://allabout.co.jp/gm/gc/220718/'], ['ゼクシィ 結婚挨拶の手土産の渡し方', 'https://zexy.net/article/app002110012/']] },
 ];
 const BASE = ['bowDepth', 'bowLift', 'shortHello', 'waitDozo', 'faceFront', 'shoes', 'shikii', 'slippers'];
+const ROOM_RULES = ['zabuton', 'seatedGreet', 'seatedBow', 'giftHand'];
 
 // ================= 訪問（日ごとの条件） =================
+const DOOR = ['bowDepth', 'bowLift', 'shortHello', 'waitDozo'];
+const NOTE_ALONE = J('Misaki went in ahead. This time, you’re on your own.', '美咲さんは先に家の中。今日はひとりで。');
+const NOTE_BARE = J('A hot day. You came barefoot in sandals.', '暑い日。はだしにサンダルで来た。');
+// 少しずつ増える：1＝玄関のあいさつだけ → 2＝靴まで → 3＝和室まで → 4〜7＝条件が変わる
+//  upto：その日はどこまで（up＝上がるまで・shoes＝靴まで・なし＝和室まで）
 export const VISITS = [
-  { n: 1, name: J('First visit', 'はじめての訪問'), note: J('Misaki is with you. Watch her.', '美咲さんと一緒。美咲さんをよく見て。'), demo: true },
-  { n: 2, name: J('Nobody to copy', '美咲さんは先に中へ'), note: J('Misaki went in ahead. This time, you’re on your own.', '美咲さんは先に家の中。今日はひとりで。'), demo: false },
-  { n: 3, name: J('A gift in hand', '手土産を持って'), note: null, demo: true, gift: true },
-  { n: 4, name: J('Summer sandals', '夏・はだしにサンダル'), note: J('A hot day. You came barefoot in sandals.', '暑い日。はだしにサンダルで来た。'), demo: true, bare: true },
-  { n: 5, name: J('Everything at once', '総しあげ'), note: null, demo: false, gift: true, bare: true },
+  { n: 1, name: J('Hello at the door', '玄関であいさつ'), note: J('Misaki is with you. Watch her.', '美咲さんと一緒。美咲さんをよく見て。'), demo: true, upto: 'up', rules: DOOR,
+    goal: J('GOAL: Greet Misaki’s mom — and get invited in.', '目的：お母さんにあいさつして、家に上がる') },
+  { n: 2, name: J('Your shoes', '靴をそろえる'), note: J('Today: up to what you do with your shoes.', '今日は、上がったあとの靴まで。'), demo: true, upto: 'shoes', rules: [...DOOR, 'faceFront', 'shoes'],
+    goal: J('GOAL: Step up into the house — shoes and all, done right.', '目的：家に上がって、靴まできちんと') },
+  { n: 3, name: J('To the tatami room', '和室まで'), note: J('Today: all the way to the room where her dad is waiting.', '今日は、お父さんの待つ和室まで。'), demo: true },
+  { n: 4, name: J('Nobody to copy', '美咲さんは先に中へ'), note: NOTE_ALONE, demo: false },
+  { n: 5, name: J('A gift in hand', '手土産を持って'), note: null, demo: true, gift: true },
+  { n: 6, name: J('Summer sandals', '夏・はだしにサンダル'), note: NOTE_BARE, demo: true, bare: true },
+  { n: 7, name: J('Everything at once', '総しあげ'), note: null, demo: false, gift: true, bare: true },
+  { n: 8, name: J('The tatami room', '和室であいさつ'), note: J('You made it into the room. Now comes the greeting that really counts.', '和室に通された。ここからが本番のあいさつ。'), demo: true, room: true, gift: true,
+    goal: J('GOAL: Greet Misaki’s parents properly in the tatami room.', '目的：和室で、ご両親にきちんとあいさつする') },
 ];
-export const VISIT_FREE = { n: 6, name: J('Random day', 'おまかせの日'), note: null, free: true };
-export const visitRules = v => [...BASE, ...(v.gift ? ['gift'] : []), ...(v.bare ? ['socks'] : [])];
+export const VISIT_FREE = { n: VISITS.length + 1, name: J('Random day', 'おまかせの日'), note: null, free: true };
+export const VISIT_DAILY = { n: VISITS.length + 1, name: J('Today’s challenge', '今日のお題'), note: J('Same conditions for everyone today. Changes every day.', '今日は、だれが遊んでも同じ条件。毎日かわる。'), free: true, daily: true };
+export const visitRules = v => v.room ? ROOM_RULES : [...(v.rules || BASE), ...(v.gift ? ['gift'] : []), ...(v.bare ? ['socks'] : [])];
 
 // 失敗したときの大きな叫び（同じ反応は、くり返すたびに言い回しが変わる）
 export const SHOUT = {
@@ -90,10 +121,22 @@ export const SHOUT = {
   giftEarly: { who: 'mother', rule: 'gift', ic: '🎁', tip: J('Most gifts are given in the room.', 'ふつうの手土産は、部屋で渡す'), v: [J('TOO EARLY!!', 'まだ早ーい！！'), J('AT THE DOOR?!', '玄関でーっ！？')] },
   melt: { who: 'mother', rule: 'gift', ic: '🍦', tip: J('Cold gifts go to the host right away.', '冷たい手土産は、すぐ渡す'), v: [J('IT’S MELTING!!', 'とけるーーっ！！'), J('THE ICE CREAM!!', 'アイスーーっ！！')] },
   bare: { who: 'mother', rule: 'socks', ic: '🧦', tip: J('Sandal day? Bring socks.', 'サンダルの日は、靴下を持って'), v: [J('BARE FEET?!', 'はだしーーっ！！'), J('TOES?! ON MY FLOOR?!', '足ーーっ！！')] },
+  cushionStep: { who: 'father', rule: 'zabuton', ic: '🟫', tip: J('Never step on a cushion.', '座布団は、ふまない'), v: [J('NOT ON THE CUSHION!!', '座布団をふむなーっ！！'), J('YOU’RE STANDING ON IT?!', '乗ってるーっ！？')] },
+  cushionSit: { who: 'mother', rule: 'zabuton', ic: '⏳', tip: J('Wait until they offer the cushion.', '座布団は、すすめられてから'), v: [J('ALREADY SITTING?!', 'もう座ってるーっ！？'), J('MAKING YOURSELF AT HOME?!', 'くつろいでるーっ！？')] },
+  standGreet: { who: 'father', rule: 'seatedGreet', ic: '🧍', tip: J('In the room, sit down before you greet.', '部屋のあいさつは、座ってから'), v: [J('FROM UP THERE?!', '立ったままーっ！？'), J('SIT DOWN FIRST!!', 'まず座れーっ！！')] },
+  shortGreet: { who: 'father', rule: 'seatedGreet', ic: '🙊', tip: J('This is the time for the full greeting — thanks included.', '部屋では、お礼まできちんと'), v: [J('THAT’S ALL?!', 'それだけーっ！？'), J('AND…?!', '……で！？')] },
+  zaShallow: { who: 'father', rule: 'seatedBow', ic: '🙇', tip: J('Hands on the tatami — a real bow.', '手を畳について、しっかり下げる'), v: [J('A NOD?! SITTING DOWN?!', '座って会釈ーっ！？'), J('LOWER!!', 'もっと下ーっ！！')] },
+  noZarei: { who: 'father', rule: 'seatedBow', ic: '🙇', tip: J('Add a bow to your greeting.', 'あいさつには、お辞儀を添えて'), v: [J('NO BOW?!', 'お辞儀はーっ！？'), J('JUST WORDS?!', '言葉だけーっ！？')] },
+  cushionBow: { who: 'mother', rule: 'seatedBow', ic: '🟫', tip: J('Bow on the tatami, not on the cushion.', 'お辞儀は、座布団の上ではなく畳で'), v: [J('ON THE CUSHION?!', '座布団の上でーっ！？'), J('GET OFF FIRST!', 'おりてからーっ！')] },
+  giftBag: { who: 'mother', rule: 'giftHand', ic: '🛍', tip: J('Take the gift out of the bag.', '手土産は、袋から出して'), v: [J('BAG AND ALL?!', '袋ごとーっ！？'), J('THE PAPER BAG TOO?!', '紙袋ーっ！？')] },
+  giftBack: { who: 'father', rule: 'giftHand', ic: '🔄', tip: J('Turn the front toward them.', '正面を、相手に向けて'), v: [J('IT’S BACKWARDS!!', '逆だーっ！！'), J('I CAN’T READ IT!', '読めーん！！')] },
+  giftForgot: { who: 'mother', rule: 'giftHand', ic: '🎁', tip: J('Hand over your gift before you settle in.', '手土産は、くつろぐ前に渡す'), v: [J('THE GIFT?!', '手土産はーっ！？'), J('STILL HOLDING IT?!', '持ったままーっ！？')] },
   phone: { who: 'mother', rule: null, ic: '📱', tip: J('No phone while someone is greeting you.', 'あいさつ中に、スマホは見ない'), v: [J('PHONE?! NOW?!', 'スマホーーっ！！'), J('RIGHT NOW?!', 'いま見るーっ！？')],
     why: J('Looking at your phone while someone is greeting you feels like you’re ignoring them.', 'あいさつされている時にスマホを見ると、相手を無視しているように見える。') },
   kaere: { who: 'father', rule: null, v: [J('GO HOME!!', '帰りなさーーい！！'), J('ENOUGH! GO HOME!!', 'もういい、帰りなさーい！！')],
     why: J('When all four “patience” marks are gone, you get sent home.', '「がまん」が4つ切れると、追い返される。') },
+  joyM: { who: 'mother', rule: null, joy: true, v: [J('OH, WHAT A GEM!', 'まあ、なんていい子！'), J('WELCOME, WELCOME!', 'よく来たわね〜！')],
+    why: J('Only when you get every one of the day’s manners right (on a short visit).', 'その日の作法を全部できた時だけ（短い訪問の日）。') },
   joy: { who: 'father', rule: null, joy: true, v: [J('…IMPRESSIVE!', '……やるじゃないか！'), J('…WELL DONE!', '……見事だ！')],
     why: J('Only when you get every one of the day’s manners right.', 'その日の作法を全部できた時だけ。') },
 };
@@ -102,7 +145,7 @@ const NAME = { father: J('Dad', 'お父さん'), mother: J('Mom', 'お母さん'
 const UI = {
   goal: J('GOAL: Reach the room where Misaki’s dad is waiting — and make a good impression.', '目的：お父さんの待つ和室まで、いい印象で上がる'),
   visit: v => J(`VISIT ${v.n}`, `訪問${v.n}`),
-  day: (v, n) => J(`${v.free ? 'Random day' : 'Visit ' + v.n} · Day ${n}`, `${v.free ? 'おまかせ' : '訪問' + v.n}・${n}日目`),
+  day: (v, n) => v.daily ? J(`Today’s challenge · Try ${n}`, `今日のお題・${n}回目`) : J(`${v.free ? 'Random day' : 'Visit ' + v.n} · Day ${n}`, `${v.free ? 'おまかせ' : '訪問' + v.n}・${n}日目`),
   dayOnly: n => J(`Day ${n}`, `${n}日目`),
   loop: J('(…Somehow, it’s the same day again. Same door.)', '（……なぜか、またこの日の玄関に立っている）'),
   giftNote: t => t === 'ice' ? J('Today’s gift: ice cream.', '今日の手土産：アイスクリーム') : J('Today’s gift: yōkan (sweet bean jelly).', '今日の手土産：ようかん'),
@@ -116,7 +159,28 @@ const UI = {
   rotL: J('Turn', '回す'), rotR: J('Turn', '回す'), movL: J('Move', '動かす'), movR: J('Move', '動かす'), put: J('Set down', '置く'),
   walk: J('Walk', '歩く'), step1: J('Take a step', '一歩'), slip: J('Slippers', 'スリッパ'),
   newShout: J('NEW! Added to your Reaction Book', 'NEW！ 反応図鑑に追加'),
+  sit: J('Sit', '座る'), gift: J('Gift', '手土産'), cushion: J('Onto the cushion', '座布団へ'),
+  out: J('Take it out', '袋から出す'), spin: J('Turn it', '回す'), offer: J('Offer it', '差し出す'),
 };
+
+// ================= 物語：結婚のゆるしをもらいに行く。いまどこまで来たか =================
+export const ROAD = [J('Genkan', '玄関'), J('Tatami room', '和室'), J('The meal', '食事'), J('Seeing you off', '見送り'), J('Their blessing', 'ゆるし')];
+export const ROAD_READY = 2;   // 遊べるのは、玄関と和室まで
+export const roadAt = v => v && v.room ? 1 : 0;
+export function roadHTML(at, cleared, en) {
+  const T2 = o => en ? o.en : o.ja;
+  return `<span class="gk-road"><small>${en ? 'The road to their blessing' : '「結婚のゆるし」までの道'}</small>` + ROAD.map((r, i) => {
+    const cls = i === at ? 'now' : i < cleared ? 'done' : i >= ROAD_READY ? 'soon' : '';
+    return `${i ? '<i>›</i>' : ''}<span class="${cls}">${esc(T2(r))}${i >= ROAD_READY ? `<em>${en ? 'coming soon' : '準備中'}</em>` : ''}</span>`;
+  }).join('') + '</span>';
+}
+// 家族（作り話）：お母さんはおしゃべり、お父さんは無口で、気に入らないと眼鏡をふく
+export const CAST = [
+  { who: J('Mom · Kazuko', 'お母さん・和子'), line: J('Chatty. Always says “Ara ara!”', 'おしゃべり。口ぐせは「あらあら」') },
+  { who: J('Dad · Makoto', 'お父さん・誠'), line: J('Says almost nothing but “Mm.” Wipes his glasses when he’s not pleased.', '無口で「うむ」だけ。気に入らないと、だまって眼鏡をふく') },
+  { who: J('Misaki', '美咲さん'), line: J('Your partner. Today you’re asking her parents for their blessing.', 'あなたの恋人。今日は、結婚のゆるしをもらいに来た') },
+];
+export const castHTML = en => `<p class="gk-cast">${CAST.map(c => `<span><b>${esc(en ? c.who.en : c.who.ja)}</b>${esc(en ? c.line.en : c.line.ja)}</span>`).join('')}</p>`;
 
 // あいさつ（「話す」を押している間だけ話しつづける。どこで止めるかが腕前）
 //  はじめまして → 名前 → （少し間）→ 本日はお招きいただき…… と、押しつづけると長いあいさつになる
@@ -164,9 +228,9 @@ function gkHud(ctx) {
       el.innerHTML = `<small>${esc(T(J('Patience', 'がまん')))}</small>` + Array.from({ length: GAMAN }, (_, i) => `<i class="${i < left ? '' : 'x'}${hit && i === left ? ' hit' : ''}${heal && i === left - 1 ? ' heal' : ''}">♨</i>`).join('');
     },
     // はじめの画面：訪問・日・目的・今日の条件・スタート。押すまで始まらない
-    async start(ctx, big, sub, goal, note, label, hint) {
+    async start(ctx, big, sub, goal, note, label, hint, extra = '') {
       const el = q('.gk-start');
-      el.innerHTML = `<p class="d">${esc(big)}</p><p class="sub">${esc(sub)}</p><p class="g">${esc(goal)}</p>${note ? `<p class="n">${esc(note)}</p>` : ''}<p class="s"><b>${esc(label)}</b></p><p class="h">${esc(hint)}</p>`;
+      el.innerHTML = `<p class="d">${esc(big)}</p><p class="sub">${esc(sub)}</p><p class="g">${esc(goal)}</p>${note ? `<p class="n">${esc(note)}</p>` : ''}${extra}<p class="s"><b>${esc(label)}</b></p><p class="h">${esc(hint)}</p>`;
       el.hidden = false; document.body.classList.add('gk-wait');
       let go = false;
       const fire = e => { if (e.type === 'keydown' && (![' ', 'Enter'].includes(e.key) || e.repeat)) return; if (e.type === 'keydown') e.preventDefault(); go = true; };
@@ -299,6 +363,7 @@ function pipView(ctx) {
 }
 
 class SentOff extends Error {}
+class DayEnd extends Error {}     // その日は、ここまで（訪問1・2）
 
 // ================= 本体（1日ぶん） =================
 //  api: { lang, day, visit, seen: {反応: 回数} }
@@ -309,13 +374,14 @@ export async function runGenkan(ctx, api) {
   const day = api.day || 1;
   // 今日の条件（おまかせの日は、毎回くじ）
   let V = api.visit && api.visit.n ? api.visit : VISITS[0];
-  if (V.free) V = { ...VISIT_FREE, demo: Math.random() < 0.5, gift: Math.random() < 0.6, bare: Math.random() < 0.5 };
+  rand = V.daily ? seeded(+todayKey().replace(/-/g, '')) : Math.random;
+  if (V.free) V = { ...(V.daily ? VISIT_DAILY : VISIT_FREE), demo: rand() < 0.5, gift: rand() < 0.6, bare: rand() < 0.5 };
   const RIDS = visitRules(V);
   const vary = day > 1 || V.n > 1;                                    // 2回目からは、細かいところが毎回ちがう
-  const giftType = V.gift ? (Math.random() < 0.5 ? 'ice' : 'sweets') : null;
-  const pSide = vary && Math.random() < 0.5 ? -1 : 1;                 // 美咲さんが靴を寄せる側（+1＝靴箱の側）
+  const giftType = V.room ? 'sweets' : V.gift ? (rand() < 0.5 ? 'ice' : 'sweets') : null;
+  const pSide = vary && rand() < 0.5 ? -1 : 1;                 // 美咲さんが靴を寄せる側（+1＝靴箱の側）
   const seen = { ...(api.seen || {}) }, newSeen = [];
-  const st = window.__shosa.gk = { day, visit: V.n, phase: 'intro', verbs: [], rec: {}, gift: giftType, bare: !!V.bare, demo: !!V.demo, pSide, gaman: GAMAN };
+  const st = window.__shosa.gk = { day, visit: V.n, phase: 'intro', verbs: [], rec: {}, gift: giftType, bare: !!V.bare, demo: !!V.demo, pSide, gaman: GAMAN, upto: V.upto || null };
   ctx.onAbort(() => { H.show(false); H.verbs(null); });
   const A = ctx.actors, { player, partner, mother, father } = A;
   const { shoeL, shoeR, pshoeL, pshoeR } = ctx.props;
@@ -415,7 +481,7 @@ export async function runGenkan(ctx, api) {
     const puffs = joy ? [] : steamPool(ctx);
     puffs.forEach((p, i) => { p.visible = true; p.userData.t = -i * 0.12; p.material.opacity = 0; });
     // 反応ごとの体の動き（指さす・のけぞる・地団駄・頭をかかえる・眼鏡がずれる・どん）
-    const ANIM = { shallow: 'point', noBow: 'point', noName: 'point', shoesLeft: 'point', shoesIn: 'point', shoesMid: 'point', shoesSide: 'point', phone: 'point', deep: 'lean', pingpong: 'lean', giftEarly: 'lean', bare: 'lean', stuck: 'stomp', noDozo: 'stomp', bonk: 'head', back: 'face', long: 'shiver', melt: 'head', shikii: 'glasses', slippers: 'slam', kaere: 'slam' };
+    const ANIM = { shallow: 'point', noBow: 'point', noName: 'point', shoesLeft: 'point', shoesIn: 'point', shoesMid: 'point', shoesSide: 'point', phone: 'point', deep: 'lean', pingpong: 'lean', giftEarly: 'lean', bare: 'lean', stuck: 'stomp', noDozo: 'stomp', bonk: 'head', back: 'face', long: 'shiver', melt: 'head', shikii: 'glasses', slippers: 'slam', kaere: 'slam', cushionStep: 'glasses', giftBack: 'glasses', standGreet: 'stomp', shortGreet: 'lean', zaShallow: 'point', noZarei: 'point', cushionSit: 'lean', cushionBow: 'point', giftBag: 'head', giftForgot: 'point' };
     const anim = ANIM[key] || (joy ? 'joy' : 'point'), y0a = actor.pos.y, cg = actor.cartoon;
     const side = V3(Math.cos(actor.yaw), 0, -Math.sin(actor.yaw));
     if (anim === 'point') actor.reach('R', player.headPos().add(V3(0, -0.15, 0)));
@@ -516,31 +582,218 @@ export async function runGenkan(ctx, api) {
   // ---------- 舞台：玄関 ----------
   STEPS.A1.setup(ctx); hideAll(ctx); resetActors(ctx);
   const bags = makeBags(ctx); bags.ice.visible = bags.sweets.visible = false;
+  if (V.room) {
+    // 和室：お父さんとお母さんは座布団に。あなたと美咲さんは、部屋の入口に立っている（靴下）
+    socks(ctx, {});
+    ctx.place(player, -0.36, 0, 2.14, 0, 0);
+    ctx.place(partner, 0.42, 0, 2.08, 0, 0);
+    ctx.place(mother, 0.42, CY, 4.62, PI, 1);
+    ctx.place(father, -0.36, CY, 4.62, PI, 1);
+    ctx.shot([-1.5, 1.6, 2.1], [0.0, 0.32, 3.5], { fov: 54, cut: true });
+  } else {
   socks(ctx, { player: false, partner: false });
   ctx.place(player, 0.04, G, -0.42, 0, 0);
   ctx.place(partner, 0.4, G, -0.66, 0, 0);
-  partner.root.visible = !!V.demo;
-  ctx.onAbort(() => { partner.root.visible = true; });
   ctx.place(mother, -0.28, 0, 0.45, PI, 0);
   ctx.place(father, -0.36, CY, 4.62, PI, 1);
   ctx.shot([-0.8, 1.62, -1.45], [-0.18, 1.08, 0.4], { fov: 50, cut: true });
+  }
+  partner.root.visible = !!V.demo;
+  ctx.onAbort(() => { partner.root.visible = true; });
   // 手土産：右手にさげる
   const bag = giftType ? bags[giftType] : null;
   let bagHeld = !!bag;
   const stopBag = ctx.every(() => { if (!bag || !bagHeld) return; const h = player.handPos('R'); bag.position.set(h.x, h.y - 0.3, h.z); bag.rotation.set(0, player.yaw + PI / 2, 0); bag.visible = true; });
   ctx.onAbort(() => { if (bag) bag.visible = false; });
-  H.goal(T(UI.goal) + (giftType ? '　' + T(J(giftType === 'ice' ? '(Carrying: ice cream)' : '(Carrying: yōkan)', giftType === 'ice' ? '（持ち物：アイスの手土産）' : '（持ち物：ようかんの手土産）')) : '')); H.day(T(UI.day(V, day)));
-  const notes = [V.note && T(V.note), giftType && T(UI.giftNote(giftType)), V.free && V.bare && T(VISITS[3].note), V.free && !V.demo && T(VISITS[1].note), V.n === 5 && T(VISITS[3].note), V.n === 5 && T(VISITS[1].note)].filter(Boolean);
-  await H.start(ctx, T(V.free ? VISIT_FREE.name : UI.visit(V)), `${V.free ? '' : T(V.name) + '　'}${T(UI.dayOnly(day))}`, T(UI.goal), notes.join(' ／ '), T(UI.start), T(UI.startHint));
+  H.goal(T(V.goal || UI.goal) + (giftType ? '　' + T(J(giftType === 'ice' ? '(Carrying: ice cream)' : '(Carrying: yōkan)', giftType === 'ice' ? '（持ち物：アイスの手土産）' : '（持ち物：ようかんの手土産）')) : '')); H.day(T(UI.day(V, day)));
+  const notes = [V.note && T(V.note), giftType && T(UI.giftNote(giftType)), (V.free || V.n === 7) && V.bare && T(NOTE_BARE), (V.free || V.n === 7) && !V.demo && T(NOTE_ALONE)].filter(Boolean);
+  await H.start(ctx, T(V.daily ? VISIT_DAILY.name : V.free ? VISIT_FREE.name : UI.visit(V)), V.daily ? `${todayKey()}　${T(J(`Try ${day}`, `${day}回目`))}` : `${V.free ? '' : T(V.name) + '　'}${T(UI.dayOnly(day))}`, T(V.goal || UI.goal), notes.join(' ／ '), T(UI.start), T(UI.startHint), roadHTML(roadAt(V), (api.cleared || 0) >= 8 ? 2 : (api.cleared || 0) >= 7 ? 1 : 0, L !== 'ja') + (day === 1 && (V.n === 1 || V.room) ? castHTML(L !== 'ja') : ''));
   const music = ctx.sfx.music; if (music) { music.setMode('calm'); music.start(); ctx.onAbort(() => music.stop(0.3)); }
   if (day > 1) aside(UI.loop.en, UI.loop.ja, 2.0);
-  mother.lookAt(player); player.lookAt(mother); if (V.demo) partner.lookAt(mother);
-  ctx.sfx.play('door');
-  await ctx.wait(0.25);
-  say('mother', 'Welcome! Thank you for coming all this way.', 'いらっしゃい。よく来てくれたわね。', 2.0);
+  if (!V.room) {
+    mother.lookAt(player); player.lookAt(mother); if (V.demo) partner.lookAt(mother);
+    ctx.sfx.play('door');
+    await ctx.wait(0.25);
+    say('mother', 'Welcome! Thank you for coming all this way.', 'いらっしゃい。よく来てくれたわね。', 2.0);
+  }
+
+  // ================= 和室（訪問8）：座布団・座ってのあいさつ・座ったお辞儀・手土産 =================
+  //  答えは出さない。ボタンは「歩く・座る・話す・お辞儀・手土産・座布団へ」だけ。
+  let roomRes = null;
+  const RGREET = {
+    ja: [['改めまして、', 0, 0.7], ['高橋と申します。', 0.7, 1.0], ['本日は、お招きいただき、', 1.95, 1.0], ['ありがとうございます。', 2.95, 1.0], ['どうぞ、よろしくお願いいたします。', 4.15, 1.3]],
+    en: [['Allow me to introduce myself properly — ', 0, 0.7], ['I’m Takahashi. ', 0.7, 1.0], ['Thank you so much for ', 1.95, 1.0], ['having me today. ', 2.95, 1.0], ['I’m very glad to meet you both.', 4.15, 1.3]],
+  };
+  const R_FULL = 3.95, R_END = 5.45;
+  const rText = t => RGREET[L].map(([s2, a, d]) => t <= a ? '' : s2.slice(0, Math.ceil(s2.length * Math.min(1, (t - a) / d)))).join('');
+  // お父さんの癖：気に入らないと、だまって眼鏡をふく
+  const wipeGlasses = async () => {
+    const cg = father.cartoon; if (!cg || !cg.glasses) return;
+    const hp = father.headPos(), f = V3(Math.sin(father.yaw), 0, Math.cos(father.yaw));
+    father.reach('R', hp.clone().addScaledVector(f, 0.14).add(V3(0, 0.02, 0))); father.reach('L', hp.clone().addScaledVector(f, 0.14).add(V3(0.05, 0.0, 0)));
+    let t = 0; await ctx.until(dt => { t += dt; cg.glasses.forEach((m, k) => { m.position.y = cg.glassesY[k] - 0.03 * Math.min(1, t * 4) * (t < 1.1 ? 1 : 0); }); return t > 1.3; });
+    cg.glasses.forEach((m, k) => { m.position.y = cg.glassesY[k]; }); father.reach('R', null); father.reach('L', null);
+  };
+  const roomDay = async () => {
+    st.phase = 'room';
+    const ZC = 2.86, HALF = 0.33, ZMAX = 3.2, TABLE_Y = 0.33;
+    const box = K.giftA; box.visible = false;
+    let seated = false, onCush = false, invited = false, greeted = false, bowed = false, gave = false, out = false, boxYaw = PI, stood = 0, idle = 0, wiped = false, sitZ = 2.4;
+    bagHeld = true;
+    father.lookAt(player); mother.lookAt(player); player.lookAt(father);
+    ctx.sfx.play('set', 0.3);
+    await talk('mother', 'Come in, come in. This is my husband.', 'あらあら、さあどうぞ。主人です。', 2.0); chk();
+    father.gesture('nod'); await talk('father', 'Mm.', 'うむ。', 1.0); chk();
+    // 美咲さん：入口に近い畳に座って待つ（座布団には乗らない）。すすめられてから乗る
+    const pdemo = V.demo ? (async () => { await ctx.wait(0.6); await ctx.walkTo(partner, 0.42, 2.4, 0.45); partner.yaw = 0; partner.lookAt(father); partner.s.seatedTarget = 1; })() : Promise.resolve();
+    const standVerbs = () => H.verbs([{ id: 'walk', label: UI.walk, key: ' ', hold: true }, { id: 'talk', label: UI.talk, key: '1', hold: true }, { id: 'sit', label: UI.sit, key: '2' }]);
+    const seatVerbs = () => H.verbs([{ id: 'bow', label: UI.bow, key: ' ', hold: true }, { id: 'talk', label: UI.talk, key: '1', hold: true },
+      ...(!gave ? [{ id: 'gift', label: UI.gift, key: '2' }] : []), ...(!onCush ? [{ id: 'cushion', label: UI.cushion, key: '3' }] : [])]);
+    standVerbs();
+    // 持っている手土産：立っている間は手に、座ったら横の畳に
+    const bagSeat = () => { bagHeld = false; if (bag && !gave) { bag.visible = true; bag.position.set(player.pos.x + 0.26, 0, player.pos.z + 0.02); bag.rotation.set(0, PI / 2, 0); } };
+    const holdBox = ctx.every(() => { if (!out || gave) return; const p = player.pos; box.position.set(p.x, p.y + 0.3, p.z + 0.26); box.rotation.set(0, boxYaw, 0); box.visible = true; });
+    ctx.onAbort(() => { box.visible = false; holdBox(); });
+    // あいさつ（押している間だけ話す）
+    const greetR = async () => {
+      let t = 0, len = -1; ctx.talking = 'player';
+      await U(dt => { if (reacting) return false; if (!H.isHeld("talk")) return true; t = Math.min(R_END, t + dt); st.talkT = t; const s2 = rText(t); if (s2.length !== len) { if (s2.length > len && len >= 0) ctx.sfx.voice && ctx.sfx.voice('player'); len = s2.length; ctx.hud.say(T(NAME.player), esc(s2), 1.8); } return false; });
+      chk(); ctx.talking = null; st.talkT = t;
+      if (t < 0.25) { ctx.hud.clearSay(); return; }
+      if (!seated) { record('seatedGreet', false, 'father', '…He’s greeting me standing up?', '……立ったまま、あいさつか。', 'standGreet'); greeted = greeted || t >= R_FULL; return; }
+      if (t < R_FULL) { H.mark(father, '…', 1.4); record('seatedGreet', false, 'father', 'His name, and… that’s it?', '名前だけで、終わりか……。', 'shortGreet'); return; }
+      greeted = true; father.gesture('nod');
+      record('seatedGreet', true, 'father', onCush ? 'A proper greeting. (From the cushion, though.)' : 'Kneeling on the tatami, name and thanks. Proper.', onCush ? 'きちんとしたあいさつだ。（座布団の上から、だが）' : '畳に座って、名前とお礼。きちんとしておる。', null, onCush ? 2 : 3);
+    };
+    // 座ったお辞儀
+    let ep = null;
+    const evalZarei = () => {
+      const d = ep.max; ep = null;
+      if (d < 14) { record('seatedBow', false, 'father', 'A little nod, sitting down…', '座ったまま、ちょこんと会釈……。', 'zaShallow'); return; }
+      bowed = true;
+      if (onCush) { record('seatedBow', false, 'mother', 'He bowed — still on the cushion.', '座布団に乗ったまま、お辞儀したわね。', 'cushionBow'); return; }
+      const g = d >= 24 && d <= 55 && greeted ? 3 : 2;
+      record('seatedBow', true, 'father', g === 3 ? 'Hands on the tatami, a deep bow after his words. Hmm!' : 'Hands on the tatami. A proper bow.', g === 3 ? '言葉のあと、手をついて深く。ほう。' : '手をついて、きちんと下げたな。', null, g);
+    };
+    const needGreetBow = () => {
+      if (!greeted && !rec.seatedGreet) record('seatedGreet', false, 'father', '…Not a word of greeting.', '……あいさつも、なしか。', 'shortGreet');
+      if (!bowed && !rec.seatedBow) record('seatedBow', false, 'father', 'Words, but no bow.', '言葉だけで、お辞儀はなしか。', 'noZarei');
+    };
+    let inviteT = 0, giftWait = 0, done = false;
+    const stopRoom = ctx.every(dt => {
+      st.myBow = player.s.bow; st.z = player.pos.z; st.invited = invited; st.seated = seated; st.onCush = onCush;
+      if (reacting || sentOff || done) { player.s.speed = 0; return; }
+      if (!seated) {
+        if (H.isHeld('walk')) {
+          const v = 0.5; player.pos.z = Math.min(ZMAX, player.pos.z + v * dt); player.s.speed = v; idle = 0;
+          if ((stood += v * dt) > 0.34) { stood = 0; ctx.sfx.play('step', 0.4); }
+          if (Math.abs(player.pos.z - ZC) < HALF - 0.04 && !rec.zabuton) { ctx.sfx.play('thud', 0.5); H.mark(mother, '！？', 1.0); record('zabuton', false, 'father', 'He walked right over the cushion.', '座布団を、ふんで歩いた……。', 'cushionStep'); }
+        } else { player.s.speed = 0; idle += dt; }
+      } else {
+        const held = H.isHeld('bow');
+        player.s.bow = held ? Math.min(70, player.s.bow + 48 * dt) : Math.max(0, player.s.bow - 55 * dt);
+        if (!ep && player.s.bow > 4) ep = { max: 0 };
+        if (ep) { ep.max = Math.max(ep.max, player.s.bow); if (!held && player.s.bow < 2) evalZarei(); }
+        father.s.bow = player.s.bow > 20 ? Math.min(14, father.s.bow + 30 * dt) : Math.max(0, father.s.bow - 30 * dt);
+        if (V.demo && partner.s.seated > 0.5 && !onCushP) partner.s.bow = player.s.bow > 20 ? Math.min(32, partner.s.bow + 45 * dt) : Math.max(0, partner.s.bow - 45 * dt);
+        idle += dt;
+        // すすめる：あいさつとお辞儀がすんだら、お母さんが座布団をすすめる
+        if (!invited && greeted && bowed && !ctx.talking && (inviteT += dt) > 1.2) { invited = true; mother.s.smile = 0.6; say('mother', 'Please — have a cushion.', 'どうぞ、お座布団をお当てになって。', 2.2); }
+        if (onCush && invited && !gave && (giftWait += dt) > 9 && !rec.giftHand) { record('giftHand', false, 'mother', '(…The gift is still sitting in the bag beside him.)', '（……手土産、横に置いたままね）', 'giftForgot'); }
+      }
+      // 長く何もしないと、お父さんが眼鏡をふく（だまって不満）
+      if (idle > 11 && !wiped) { wiped = true; H.mark(father, '…', 1.6); wipeGlasses(); }
+    });
+    let onCushP = false;
+    const moveOnCushion = async () => {
+      // 一礼してから、ひざで座布団へ
+      busy2 = true;
+      await ctx.tween(0.35, u => { player.s.bow = 18 * Math.sin(u * PI); });
+      const z0 = player.pos.z;
+      await ctx.tween(0.6, u => { player.pos.z = z0 + (ZC - z0) * u; player.pos.y = CY * u; });
+      onCush = true; busy2 = false;
+      if (!invited) { record('zabuton', false, 'mother', 'Onto the cushion before anyone offered it…', 'すすめる前に、座布団に乗ったわね……。', 'cushionSit'); }
+      else record('zabuton', true, 'mother', sitZ > 2.25 && sitZ < ZC - HALF ? 'He waited on the tatami until we offered. Lovely.' : 'He waited until we offered the cushion.', sitZ > 2.25 && sitZ < ZC - HALF ? '座布団の手前の畳で、すすめるまで待ってくれた。' : 'すすめるまで、座布団を使わなかったわね。', null, sitZ > 2.25 && sitZ < ZC - HALF ? 3 : 2);
+      // 美咲さんも、すすめられたら座布団へ
+      if (V.demo && invited && !onCushP) { onCushP = true; const pz = partner.pos.z; ctx.tween(0.6, u => { partner.pos.z = pz + (ZC - pz) * u; partner.pos.y = CY * u; }); }
+    };
+    let busy2 = false;
+    while (true) {
+      let tap = null;
+      await U(() => { tap = H.takeTap(); if (!tap && !busy2 && H.isHeld('talk')) tap = 'talk'; if (seated && onCush && invited && (gave || rec.giftHand)) tap = 'END'; return !!tap; });
+      chk();
+      if (tap === 'END') break;
+      idle = 0;
+      if (tap === 'talk') { await greetR(); continue; }
+      if (tap === 'sit' && !seated) {
+        H.verbs([]); seated = true; sitZ = player.pos.z; player.s.speed = 0; player.s.seatedTarget = 1; ctx.sfx.play('rustle', 0.5);
+        if (Math.abs(player.pos.z - ZC) < HALF) {
+          await ctx.tween(0.4, u => { player.pos.y = CY * u; }); onCush = true;
+          record('zabuton', false, 'mother', 'He sat right down on the cushion. Before we even offered.', 'すすめる前に、さっと座布団に座ったわね。', 'cushionSit');
+        } else if (player.pos.z > ZC + HALF - 0.02) {
+          aside('(You knelt past the cushion. Odd spot…)', '（座布団を通りこして座った。へんな場所……）', 1.6);
+        }
+        bagSeat(); await ctx.wait(0.5); await reactQ; chk();
+        if (V.demo && !rec.zabuton && partner.s.seated > 0.5) partner.lookAt(player);
+        seatVerbs(); continue;
+      }
+      if (tap === 'cushion' && seated && !onCush) { H.verbs([]); needGreetBow(); await reactQ; chk(); await moveOnCushion(); await reactQ; chk(); seatVerbs(); continue; }
+      if (tap === 'gift' && seated && !gave) {
+        const menu = () => H.verbs([...(!out ? [{ id: 'out', label: UI.out, key: '1' }] : [{ id: 'spin', label: UI.spin, key: '1', icon: '⟳' }]), { id: 'offer', label: UI.offer, key: '2' }, { id: 'back', label: UI.back, key: '3' }]);
+        menu();
+        while (true) {
+          let c = null; await U(() => (c = H.takeTap())); chk();
+          if (c === 'back') break;
+          if (c === 'out') {
+            H.verbs([]); ctx.sfx.play('rustle', 0.6); player.reach('R', bag.position.clone().add(V3(0, 0.15, 0)));
+            await ctx.wait(0.5); out = true; boxYaw = PI; player.reach('R', null);
+            bag.visible = false;    // 袋は、たたんで自分のかばんへ
+            aside('(You took it out and folded the bag away.)', '（中から出して、袋はたたんでしまった）', 1.6);
+            menu(); continue;
+          }
+          if (c === 'spin') { ctx.sfx.play('set', 0.3); const y0 = boxYaw; await ctx.tween(0.25, u => { boxYaw = y0 + PI / 2 * u; }); continue; }
+          if (c === 'offer') {
+            H.verbs([]); needGreetBow(); await reactQ; chk();
+            player.s.lean = 0.25;
+            await talk('player', 'Just a small something — I hope you like it.', 'ほんの気持ちですが、お口に合えば。', 1.8);
+            gave = true; st.gave = true;
+            const p0 = (out ? box.position : bag.position).clone(), p1 = V3(-0.36, TABLE_Y + (out ? 0.03 : 0.0), 3.98);
+            const obj = out ? box : bag; if (!out) { bag.visible = true; }
+            await ctx.tween(0.6, u => { obj.position.lerpVectors(p0, p1, u); obj.position.y += Math.sin(u * PI) * 0.08; if (out) obj.rotation.set(0, boxYaw, 0); });
+            player.s.lean = 0;
+            father.reach('R', obj.position.clone().add(V3(0, 0.05, 0)));
+            if (!out) { record('giftHand', false, 'mother', 'He handed it over… paper bag and all.', '紙袋ごと、渡したわね……。', 'giftBag'); }
+            else if (yawErr(boxYaw, 0) > 0.5) {
+              record('giftHand', false, 'father', 'The front was facing him, not me. I turned it myself.', '正面が、向こう向きだった。自分で回したわ。', 'giftBack'); await reactQ;
+              const y0 = boxYaw; await ctx.tween(0.7, u => { box.rotation.y = y0 + (Math.round((0 - y0) / (PI * 2)) * PI * 2 - y0) * u; });
+            } else record('giftHand', true, 'father', invited ? 'Out of the bag, front facing me. Well done.' : 'Out of the bag, front toward me, both hands. Fine manners.', invited ? '袋から出して、正面をこちらへ。よろしい。' : '袋から出して、正面をこちらに、両手で。行き届いておる。', null, 3);
+            await ctx.wait(0.4); father.reach('R', null);
+            mother.s.smile = Math.max(mother.s.smile, 0.5); await talk('mother', 'Oh, how kind of you!', 'まあ、ご丁寧に。', 1.4);
+            break;
+          }
+        }
+        await reactQ; chk(); seatVerbs(); continue;
+      }
+    }
+    done = true; stopRoom(); holdBox(); H.verbs([]);
+    await reactQ; chk(); await Promise.race([pdemo, ctx.wait(0.5)]);
+    // おしまい：お父さん
+    st.phase = 'end';
+    ctx.shot([-0.62, 1.05, 3.1], [-0.36, 0.86, 4.62], { fov: 40, speed: 3 });
+    const r0 = result();
+    father.s.smile = r0.miss <= 1 ? 0.6 : 0;
+    await ctx.wait(0.4);
+    if (r0.miss === 0) { await bigReact(father, 'joy'); await talk('father', 'Mm. …Make yourself comfortable.', 'うむ。……楽にしなさい。', 2.2); }
+    else if (r0.miss <= 1) await talk('father', 'Mm. Make yourself comfortable.', 'うむ。楽にしなさい。', 2.0);
+    else { await wipeGlasses(); await talk('father', '……Mm.', '…………うむ。', 2.0); }
+    aside('(Next up: the meal — coming soon.)', '（このあとは、食事の場面——準備中）', 2.0);
+    await ctx.wait(1.4);
+    roomRes = result();
+  };
 
   let res = null;
   try {
+    if (V.room) { await roomDay(); throw new DayEnd(); }
     // ---------- 場面1：土間（お辞儀・話す・上がる・向きを変える・持ち物・渡す） ----------
     st.phase = 'doma';
     let Tm = 0, dozo = false, dozoAt = null, greeted = null, named = false, stepped = false, bowAllowed = true, facingBack = false, sockOn = !V.bare, sockAt = null, gave = false, phoned = false, busy = false, turnedSeen = false, nudged = false;
@@ -612,7 +865,7 @@ export async function runGenkan(ctx, api) {
       { id: 'bow', label: UI.bow, key: ' ', hold: true }, { id: 'talk', label: UI.talk, key: '1', hold: true }, { id: 'up', label: UI.up, key: '2' },
       { id: 'items', label: UI.items, key: '3' },
       ...(bag && bagHeld ? [{ id: 'give', label: UI.give, key: '4' }] : []),
-      { id: 'rotL', label: UI.rot, key: 'q', hold: true, icon: '⟲' }, { id: 'rotR', label: UI.rot, key: 'e', hold: true, icon: '⟳' },
+      ...(RIDS.includes('faceFront') ? [{ id: 'rotL', label: UI.rot, key: 'q', hold: true, icon: '⟲' }, { id: 'rotR', label: UI.rot, key: 'e', hold: true, icon: '⟳' }] : []),
     ]);
     domaVerbs();
     // あいさつ：「話す」を押している間だけ話す。名前のあとで離すと短いあいさつ。押しつづけると長いあいさつ
@@ -748,6 +1001,7 @@ export async function runGenkan(ctx, api) {
     }
     await reactQ; chk();
     stopHook(); pip.off(); mother.s.bow = 0;
+    if (V.upto === 'up') throw new DayEnd();
 
     // ---------- 場面2：上がり口（靴をどうする？） ----------
     st.phase = 'shoes'; heal();
@@ -828,6 +1082,7 @@ export async function runGenkan(ctx, api) {
       if (!(rec.shoes && rec.shoes.ok)) { aside('(Mom fixes your shoes for you…)', '（お母さんが、あなたの靴を直している……）', 2.0); await momFixShoes(Math.abs(x + 0.1) <= 0.24); }
     }
     await reactQ; chk(); await pdemo;
+    if (V.upto === 'shoes') throw new DayEnd();
 
     // ---------- 場面3：廊下 → 和室（歩く・一歩・スリッパ） ----------
     st.phase = 'hall'; heal();
@@ -912,11 +1167,26 @@ export async function runGenkan(ctx, api) {
     await ctx.wait(0.4);
     if (r0.miss === 0) { await bigReact(father, 'joy'); await talk('father', 'Mm. Have a seat.', 'うむ。まあ、座りなさい。', 2.0); }
     else if (r0.miss <= 1) await talk('father', 'Mm. Have a seat.', 'うむ。まあ、座りなさい。', 2.0);
-    else if (r0.ok > r0.total / 2) await talk('father', '…Have a seat.', '……まあ、座りなさい。', 2.0);
-    else await talk('father', '…Sit.', '…………座りなさい。', 2.0);
+    else if (r0.ok > r0.total / 2) { await wipeGlasses(); await talk('father', '…Have a seat.', '……まあ、座りなさい。', 2.0); }
+    else { await wipeGlasses(); await talk('father', '…Sit.', '…………座りなさい。', 2.0); }
     await ctx.wait(0.4);
     res = result();
   } catch (e) {
+    if (e instanceof DayEnd && V.room) res = roomRes;
+    else if (e instanceof DayEnd) {
+      // 早く終わる日：お母さんが奥へ通してくれて、おしまい（お父さんは次の訪問で）
+      await reactQ; st.phase = 'end'; H.verbs([]);
+      const r0 = result();
+      mother.lookAt(player); player.lookAt(mother);
+      ctx.shot([0.55, 1.32, -0.95], [-0.12, 1.05, 0.38], { fov: 42, speed: 3 });
+      await ctx.wait(0.5);
+      if (r0.miss === 0) await bigReact(mother, 'joyM');
+      if (r0.miss <= 1) await talk('mother', 'Come in, come in! My husband’s waiting in the back.', 'あらあら、さあ奥へどうぞ。主人が待ってるわ。', 2.2);
+      else await talk('mother', '…Well. Come on in.', '……まあ、どうぞ奥へ。', 2.0);
+      aside('(To be continued on the next visit…)', '（つづきは、次の訪問で……）', 1.8);
+      await ctx.wait(1.2);
+      res = result();
+    } else {
     if (!(e instanceof SentOff)) throw e;
     // 追い返された：お父さんの「帰りなさい」が終わるまで待つ
     await reactQ;
@@ -925,6 +1195,7 @@ export async function runGenkan(ctx, api) {
     aside('(…You were sent home.)', '（……追い返されてしまった）', 2.0);
     await ctx.wait(1.6);
     res = result();
+    }
   }
   stopBag(); if (bag) bag.visible = false; partner.root.visible = true; if (music) music.stop(1.2);
   removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true);

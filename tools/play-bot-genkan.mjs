@@ -43,8 +43,8 @@ async function hold(id, cond, ms = 15000) {
   await p.waitForFunction(cond, null, { polling: 'raf', timeout: ms }).catch(() => {});
   if (phone) await p.mouse.up(); else await p.keyboard.up(KEY[id]);
 }
-const gk = () => ev(() => { const g = window.__shosa.gk || {}; return { visit: g.visit, day: g.day, gift: g.gift, bare: g.bare, demo: g.demo, phase: g.phase }; });
-await p.addInitScript(l => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l }; localStorage.setItem(k, JSON.stringify(d)); }, lang);
+const gk = () => ev(() => { const g = window.__shosa.gk || {}; return { visit: g.visit, day: g.day, gift: g.gift, bare: g.bare, demo: g.demo, phase: g.phase, upto: g.upto }; });
+await p.addInitScript(([l, daily]) => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l }; if (daily && !d.genkan) d.genkan = { cleared: 3, visit: 4, ver: 3 }; localStorage.setItem(k, JSON.stringify(d)); }, [lang, process.env.DAILY === '1']);
 // 公開ページの合言葉の画面を通る（合言葉そのものではなく、ページに書かれている目印の値を入れる）
 await p.addInitScript(() => { try { localStorage.setItem('shosa.member', 'c6ba94d4d25addaa53479c5f0b3044386e5ac9da7214fea34476dcbb27d9f3f5'); } catch (e) {} });
 const qs = [phone && 'touch=1', VISIT && `visit=${VISIT}`].filter(Boolean).join('&');
@@ -70,6 +70,7 @@ async function playGood(tag) {
   if (process.env.GIFTWRONG === '1' && g.bare) { /* はだしのまま */ }
   await until(() => window.__shosa.gk.dozo, null, 15000); await W(1500);
   await tap('up');
+  if (g.upto === 'up') return;
   await until(() => window.__shosa.gk.phase === 'shoes', null, 20000); await hasVerb('kneel'); await W(1800); await shot(`${tag}-shoes`);
   await tap('kneel');
   await hold('rotL', () => { const y = window.__shosa.gk.shoeYaw || 0; return Math.abs(Math.atan2(Math.sin(y - Math.PI), Math.cos(y - Math.PI))) < 0.12; }, 6000);
@@ -77,12 +78,32 @@ async function playGood(tag) {
   if (side > 0) await hold('movR', () => (window.__shosa.gk.shoeX ?? 0) <= -0.5, 6000);    // 美咲さんと反対のはしへ
   else await hold('movL', () => (window.__shosa.gk.shoeX ?? 0) >= 0.2, 6000);
   await W(200); await shot(`${tag}-shoes-set`); await tap('put');
+  if (g.upto === 'shoes') return;
   await until(() => window.__shosa.gk.phase === 'hall', null, 20000); await hasVerb('walk'); await W(600);
   await hold('walk', () => window.__shosa.gk.z >= 1.55);
   await tap('slip'); await W(300);
   await hold('walk', () => window.__shosa.gk.z >= 1.68);
   await tap('step1'); await W(700);
   await hold('walk', () => window.__shosa.gk.phase !== 'hall' || window.__shosa.gk.z >= 2.45);
+}
+async function playRoom(tag, mode) {
+  await until(() => window.__shosa.gk?.phase === 'room', null, 20000); await hasVerb('walk'); await W(800);
+  if (mode === 'funny') {   // 座布団の上まで歩いて、そのまま座り、立ったまま話す…の逆：座布団に座って、袋ごと渡す
+    await hold('talk', () => (window.__shosa.gk.talkT || 0) >= 1.0); await W(1500);
+    await hold('walk', () => window.__shosa.gk.z >= 2.86); await W(600); await shot(`${tag}-oncushion`);
+    await tap('sit'); await W(800);
+    await hold('bow', () => window.__shosa.gk.myBow >= 30); await W(1500);
+    await tap('gift'); await tap('offer'); await W(2500); await shot(`${tag}-bag`);
+    await until(() => window.__shosa.gk.phase === 'end' || window.__shosa.gk.sentOff, null, 30000); return;
+  }
+  await hold('walk', () => window.__shosa.gk.z >= 2.4); await W(300);
+  await tap('sit'); await W(900); await shot(`${tag}-seated`);
+  await hold('talk', () => (window.__shosa.gk.talkT || 0) >= 4.05); await W(600);
+  await hold('bow', () => window.__shosa.gk.myBow >= 35); await W(1200); await shot(`${tag}-zarei`);
+  await tap('gift'); await tap('out'); await W(600); await tap('spin'); await W(400); await tap('spin'); await W(400); await shot(`${tag}-box`);
+  await tap('offer'); await W(2600); await shot(`${tag}-given`);
+  await until(() => window.__shosa.gk.invited, null, 15000); await W(2000);
+  await tap('cushion');
 }
 async function playNaive(tag) {
   await until(() => window.__shosa.gk?.phase === 'doma'); await hasVerb('bow');
@@ -105,19 +126,20 @@ async function playFunny(tag) {
 }
 
 const log = [];
-await p.click('[data-act=genkan]');
-for (let round = 0; round < (CHAIN ? 9 : 1); round++) {
+await p.click(process.env.DAILY === '1' ? '[data-act=gkDaily]' : '[data-act=genkan]');
+for (let round = 0; round < (CHAIN ? 12 : 1); round++) {
   await startTap(`start-r${round}`);
   const g = await gk(); const tag = `v${g.visit}d${g.day}`;
-  await until(() => window.__shosa.gk?.phase === 'doma'); await W(300); await shot(`${tag}-doma`);
+  if (g.visit !== 8) { await until(() => window.__shosa.gk?.phase === 'doma'); await W(300); await shot(`${tag}-doma`); }
   await ev(() => { window.__idle = 0; window.__playT = 0; let last = performance.now(); const f = () => { const n = performance.now(), d = (n - last) / 1000; last = n; const g = window.__shosa.gk; if (g && window.__shosa.mode !== 'result') { window.__playT += d; if (!(g.verbs || []).length || document.body.classList.contains('gk-react')) window.__idle += d; } window.__idleRaf = requestAnimationFrame(f); }; f(); });
   try {
-    if (skill === 'good') await playGood(tag); else if (skill === 'funny') await playFunny(tag); else await playNaive(tag);
+    if (g.phase === 'room' || (await ev(() => window.__shosa.gk?.phase)) === 'room' || g.visit === 8) await playRoom(tag, skill);
+    else if (skill === 'good') await playGood(tag); else if (skill === 'funny') await playFunny(tag); else await playNaive(tag);
   } catch (e) { console.log('step error:', e.message.slice(0, 120), await gk(), errs.slice(0, 5)); }
   await until(() => window.__shosa.mode === 'result', null, 40000); await W(1200); await shot(`${tag}-end`);
   const r = await ev(() => window.__shosa.result); const idle = await ev(() => window.__idle), playT = await ev(() => window.__playT);
   log.push({ visit: r.visit, day: r.day, ok: `${r.ok}/${r.total}`, score: `${r.score}/${r.maxScore}`, best: r.best, idle: +idle.toFixed(1), playT: +playT.toFixed(1), pass: r.pass, sentOff: r.sentOff, gift: g.gift, bare: g.bare, demo: g.demo, miss: Object.entries(r.rec).filter(([, v]) => !v.ok).map(([k]) => k), newSeen: r.newSeen });
-  if (!CHAIN || r.visit >= 6) break;
+  if (!CHAIN || r.visit >= 8) break;
   await p.click('[data-act=genkanNext]');
 }
 // 反応図鑑を開いて撮る

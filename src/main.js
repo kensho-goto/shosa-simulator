@@ -13,7 +13,7 @@ import { Runner, Story, Abort, grade } from './story.js';
 import * as SAVE from './save.js';
 import { SCENE, STEPS, FINDS } from './sceneA.js';
 import { runParty, GAMES, T as PT, setLang, rankOf, VERDICT } from './party.js';
-import { runGenkan, RULES as GK_RULES, VISITS as GK_VISITS, VISIT_FREE as GK_FREE, SHOUT as GK_SHOUT, SHOUT_KEYS as GK_KEYS } from './genkan.js';
+import { runGenkan, RULES as GK_RULES, VISITS as GK_VISITS, VISIT_FREE as GK_FREE, SHOUT as GK_SHOUT, SHOUT_KEYS as GK_KEYS, roadHTML as gkRoad, roadAt, VISIT_DAILY as GK_DAILY, todayKey } from './genkan.js';
 
 const $ = id => document.getElementById(id);
 const data = SAVE.load();
@@ -256,20 +256,29 @@ async function playParty() {
   if (res) showPartyEnd(res);
 }
 // ---------------- 玄関（試作）：答えを見せず、反応から気づく ----------------
-//  訪問1〜5 → おまかせの日。合格するまで同じ訪問をくり返す（日がふえる）。反応は図鑑に集まる。
+//  訪問1〜7 → おまかせの日。合格するまで同じ訪問をくり返す（日がふえる）。反応は図鑑に集まる。
 let gkDay = 0, gkLast = null;
-const gkData = () => { const g = data.genkan || (data.genkan = {}); g.days = g.days || 0; g.got = g.got || {}; g.seen = g.seen || {}; g.visit = g.visit || 1; g.cleared = g.cleared || 0; return g; };
-const gkVisit = n => n >= 6 ? GK_FREE : GK_VISITS[Math.max(1, n) - 1];
+const GK_LAST = GK_VISITS.length + 1;     // おまかせの日の番号
+const gkData = () => {
+  const g = data.genkan || (data.genkan = {}); g.days = g.days || 0; g.got = g.got || {}; g.seen = g.seen || {}; g.visit = g.visit || 1; g.cleared = g.cleared || 0;
+  // 古い番号（訪問1〜5・おまかせ6）を、新しい番号（1〜7・おまかせ8）へ読みかえる
+  if ((g.ver || 0) < 3) { const M = { 1: 1, 2: 4, 3: 5, 4: 6, 5: 7, 6: GK_LAST }; g.visit = M[g.visit] || 1; g.cleared = g.cleared ? (M[g.cleared] || 0) : 0; g.ver = 3; }
+  return g;
+};
+const gkVisit = n => n >= GK_LAST ? GK_FREE : GK_VISITS[Math.max(1, n) - 1];
 async function playGenkan(how) {
   if (curToken) { pending = 'quit'; curToken.alive = false; runner.tick(0); }
   await new Promise(r => setTimeout(r, 30));
   pending = null;
   const g = gkData();
   const urlV = +new URLSearchParams(location.search).get('visit') || 0;
-  if (how === 'next') {
-    if (gkLast && gkLast.pass) { g.visit = Math.min(6, (gkLast.visit.free ? 6 : gkLast.visit.n + 1)); gkDay = 1; }
+  let visit = null;
+  const daily = how === 'daily' || (how === 'next' && gkLast && gkLast.visit.daily);
+  if (daily) { const d = g.daily && g.daily.key === todayKey() ? g.daily : (g.daily = { key: todayKey(), best: null, max: 0, tries: 0 }); gkDay = d.tries + 1; visit = GK_DAILY; }
+  else if (how === 'next') {
+    if (gkLast && gkLast.pass) { g.visit = Math.min(GK_LAST, (gkLast.visit.free ? GK_LAST : gkLast.visit.n + 1)); gkDay = 1; }
     else gkDay += 1;
-  } else { if (urlV) g.visit = Math.min(6, urlV); gkDay = 1; }
+  } else { if (urlV) g.visit = Math.min(GK_LAST, urlV); gkDay = 1; }
   SAVE.save(data);
   mode = 'play'; paused = false; showScreen(null); hud.show(true); partyOn = true; document.body.classList.add('in-party');
   fadeEl().style.opacity = 0; sfx.ensure();
@@ -277,7 +286,7 @@ async function playGenkan(how) {
   const token = { alive: true }; curToken = token;
   const ctx = makeCtx(token, 'genkan'); window.__shosa.ctx = ctx;
   let res = null;
-  try { res = await runGenkan(ctx, { lang: data.settings.lang, day: gkDay, visit: gkVisit(g.visit), seen: g.seen }); }
+  try { res = await runGenkan(ctx, { lang: data.settings.lang, day: gkDay, visit: visit || gkVisit(g.visit), seen: g.seen, cleared: g.cleared }); }
   catch (e) { if (!(e instanceof Abort)) console.error(e); }
   finally { token.alive = false; ctx.cleanup(); partyOn = false; document.body.classList.remove('in-party', 'genkan', 'gk-react', 'gk-wait'); $('gk').hidden = true; }
   if (pending === 'quit') { pending = null; return; }
@@ -291,10 +300,13 @@ function showGenkanEnd(res) {
   for (const [id, r] of Object.entries(res.rec)) if (r.ok) g.got[id] = true;
   g.seen = { ...g.seen, ...res.seen };
   if (res.pass && !V.free) g.cleared = Math.max(g.cleared, V.n);
+  let dailyNew = false;
+  if (V.daily && g.daily) { g.daily.tries += 1; g.daily.max = res.maxScore; if (!res.sentOff && (g.daily.best == null || res.score > g.daily.best)) { g.daily.best = res.score; dailyNew = true; } }
   SAVE.save(data);
   const WHO = { mother: en ? 'Mom' : 'お母さん', father: en ? 'Dad' : 'お父さん' };
-  const vName = V.free ? PT(GK_FREE.name) : (en ? `Visit ${V.n} “${PT(V.name)}”` : `訪問${V.n}「${PT(V.name)}」`);
-  $('geTitle').textContent = en ? `${vName} · Day ${res.day} — what they were really thinking` : `${vName}　${res.day}日目　みんなの心の声`;
+  const vName = V.daily ? `${PT(GK_DAILY.name)} ${todayKey()}` : V.free ? PT(GK_FREE.name) : (en ? `Visit ${V.n} “${PT(V.name)}”` : `訪問${V.n}「${PT(V.name)}」`);
+  const dayWord = V.daily ? (en ? `Try ${res.day}` : `${res.day}回目`) : (en ? `Day ${res.day}` : `${res.day}日目`);
+  $('geTitle').textContent = en ? `${vName} · ${dayWord} — what they were really thinking` : `${vName}　${dayWord}　みんなの心の声`;
   const stamp = res.sentOff ? (en ? 'SENT HOME…' : '追い返された……') : res.pass ? (en ? 'PASSED!' : '合格！') : (en ? 'TRY AGAIN' : 'もう一度');
   $('geStamp').textContent = stamp; $('geStamp').className = res.sentOff ? 'off' : res.pass ? 'pass' : 'fail';
   $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${res.total}</span><small>${en ? 'manners you got right (pass: miss 1 at most)' : 'できた作法（合格は、まちがい1つまで）'}</small><em>${en ? 'Grace' : '所作点'} <b>${res.score}</b> / ${res.maxScore}${res.best ? `　${en ? 'Beautiful' : '見事'} ×${res.best}` : ''}</em>`;
@@ -307,14 +319,15 @@ function showGenkanEnd(res) {
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('geBonus').innerHTML = `${en ? 'Reactions collected' : 'あつめた反応'} <b>${have}</b> / ${GK_KEYS.length}` + (res.newSeen.length ? `<em>${en ? `NEW +${res.newSeen.length}` : `新しい反応 +${res.newSeen.length}`}</em>` : '');
   let next;
-  if (res.pass && V.free) next = en ? 'On to another random day.' : '次の「おまかせの日」へ。';
-  else if (res.pass && V.n >= 5) next = en ? 'Every visit passed! From now on: random days — the conditions are drawn at random each time.' : '全部の訪問に合格！ ここからは「おまかせの日」（毎回くじで条件が変わる）。';
+  if (V.daily) next = (dailyNew ? (en ? 'New best for today! ' : '今日の自己ベスト更新！ ') : '') + (en ? `Today’s best: ${g.daily.best ?? '—'} / ${g.daily.max} (saved on this device only). A new challenge tomorrow.` : `今日の自己ベスト ${g.daily.best ?? '—'} / ${g.daily.max}（記録は、この端末だけ）。明日は、また別のお題。`);
+  else if (res.pass && V.free) next = en ? 'On to another random day.' : '次の「おまかせの日」へ。';
+  else if (res.pass && V.n >= GK_VISITS.length) next = en ? 'Every visit passed! From now on: random days — the conditions are drawn at random each time.' : '全部の訪問に合格！ ここからは「おまかせの日」（毎回くじで条件が変わる）。';
   else if (res.pass) next = en ? `Next: Visit ${V.n + 1} “${PT(GK_VISITS[V.n].name)}”` : `次は 訪問${V.n + 1}「${PT(GK_VISITS[V.n].name)}」`;
   else if (res.sentOff) next = en ? `Out of patience. Same visit, day ${res.day + 1}.` : `がまんが切れた。同じ訪問の ${res.day + 1}日目へ。`;
   else next = en ? `Same visit, day ${res.day + 1}: try again with what you know now.` : `同じ訪問の ${res.day + 1}日目：わかったことで、もう一度。`;
-  $('geNext').textContent = next;
+  $('geNext').innerHTML = (V.free || V.daily ? '' : gkRoad(roadAt(V), g.cleared >= 8 ? 2 : g.cleared >= 7 ? 1 : 0, en)) + `<span>${next}</span>`;
   const nb = document.querySelector('#genkanEnd [data-act=genkanNext] b');
-  nb.textContent = res.pass ? (en ? 'NEXT VISIT' : '次の訪問へ') : (en ? 'TRY AGAIN' : 'もう一度');
+  nb.textContent = V.daily ? (en ? 'TRY AGAIN' : 'もう一度') : res.pass ? (en ? 'NEXT VISIT' : '次の訪問へ') : (en ? 'TRY AGAIN' : 'もう一度');
   window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, score: res.score, maxScore: res.maxScore, best: res.best, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
   showScreen('genkanEnd');
 }
@@ -370,6 +383,15 @@ function applyLang() {
   for (const el of document.querySelectorAll('[data-en]')) el.textContent = el.dataset[l] ?? el.dataset.en;
   const n = GAMES.filter(g => data.book[g.id]).length;
   const bc = $('bookCount'); if (bc) bc.textContent = l === 'en' ? `${n} / ${GAMES.length} manners collected` : `作法 ${n} / ${GAMES.length}`;
+  // 今日のお題：訪問3（和室まで）に合格すると遊べる。今日の自己ベストは、この端末だけの記録
+  const g = gkData(), dl = $('gkDailyInfo'), db = document.querySelector('[data-act=gkDaily]');
+  if (dl && db) {
+    const open = g.cleared >= 3, d = g.daily && g.daily.key === todayKey() ? g.daily : null;
+    db.classList.toggle('locked', !open);
+    dl.textContent = !open ? (l === 'en' ? 'Unlocks after you pass Visit 3' : '訪問3に合格すると遊べる')
+      : d && d.best != null ? (l === 'en' ? `Today’s best ${d.best} / ${d.max} · this device only` : `今日の自己ベスト ${d.best} / ${d.max}（この端末だけ）`)
+      : (l === 'en' ? 'Same for everyone today · new one daily' : '今日はみんな同じ条件・毎日かわる');
+  }
 }
 function resetStep(id) { delete story.tech[id]; delete story.care[id]; delete story.done[id]; }
 function retryStep() { if (!curToken) return; pending = 'retry'; paused = false; showScreen(null); curToken.alive = false; runner.tick(0); }
@@ -436,6 +458,7 @@ function setupMenus() {
     if (a === 'party') { goFull(); playParty(); }
     if (a === 'genkan') { goFull(); playGenkan('continue'); }
     if (a === 'genkanNext') { goFull(); playGenkan('next'); }
+    if (a === 'gkDaily') { if (gkData().cleared >= 3) { goFull(); playGenkan('daily'); } }
     if (a === 'gkBook') { backTo = mode === 'result' ? 'genkanEnd' : 'title'; renderGkBook(); showScreen('gkBook'); }
     if (a === 'book') { backTo = mode === 'result' ? 'partyEnd' : 'title'; renderBook(); showScreen('book'); }
     if (a === 'lang') { data.settings.lang = data.settings.lang === 'ja' ? 'en' : 'ja'; SAVE.save(data); for (const el of document.querySelectorAll('[data-set="lang"]')) el.value = data.settings.lang; applyLang(); }
