@@ -302,7 +302,7 @@ function showGenkanEnd(res) {
   $('geList').innerHTML = rows.map(({ R, r }) => {
     if (!r) return `<div class="q"><i>？</i><p class="v">${en ? 'Not discovered yet.' : 'まだ気づいていない作法'}</p></div>`;
     const stars = r.ok ? `<s>${'★'.repeat(r.g || 2)}${'☆'.repeat(3 - (r.g || 2))}</s>` : '';
-    return `<div class="${r.ok ? 'ok' : 'ng'}${r.g === 3 ? ' best' : ''}"><i>${r.ok ? '◎' : '✕'}</i><p class="v">${stars}<span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}</p></div>`;
+    return `<div class="${r.ok ? 'ok' : 'ng'}${r.g === 3 ? ' best' : ''}"><i>${r.ok ? '◎' : '✕'}</i><p class="v">${stars}<span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}${gkSrc(R, en)}</p></div>`;
   }).join('');
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('geBonus').innerHTML = `${en ? 'Reactions collected' : 'あつめた反応'} <b>${have}</b> / ${GK_KEYS.length}` + (res.newSeen.length ? `<em>${en ? `NEW +${res.newSeen.length}` : `新しい反応 +${res.newSeen.length}`}</em>` : '');
@@ -318,6 +318,13 @@ function showGenkanEnd(res) {
   window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, score: res.score, maxScore: res.maxScore, best: res.best, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
   showScreen('genkanEnd');
 }
+// 出典と注意書き（作法は一例。説が分かれるものはそう書く）
+function gkSrc(R, en) {
+  if (!R) return '';
+  const note = R.note ? `<small class="nt">※${PT(R.note)}</small>` : '';
+  const src = R.src ? `<small class="sr">${en ? 'Sources' : '出典'}：${R.src.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(' ／ ')}</small>` : '';
+  return note + src;
+}
 // 反応図鑑：見た反応は、叫びと理由。見ていない反応は「？」
 function renderGkBook() {
   const en = data.settings.lang !== 'ja';
@@ -329,7 +336,7 @@ function renderGkBook() {
     const S = GK_SHOUT[k], n = g.seen[k] || 0;
     if (!n) return `<div class="q"><span>${WHO[S.who]}</span><b>？？？</b><p>${en ? 'Not seen yet.' : 'まだ見ていない反応'}</p></div>`;
     const R = S.rule && GK_RULES.find(x => x.id === S.rule);
-    return `<div class="${S.joy ? 'joy' : ''}"><span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}` : PT(S.why)}</p></div>`;
+    return `<div class="${S.joy ? 'joy' : ''}"><span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}${gkSrc(R, en)}` : PT(S.why)}</p></div>`;
   }).join('');
 }
 function showPartyEnd(res) {
