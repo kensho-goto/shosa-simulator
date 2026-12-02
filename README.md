@@ -25,9 +25,9 @@
 
 ## スマホ・ほかの人に遊んでもらう
 
-公開ページ：https://kensho-goto.github.io/shosa-simulator/ （合言葉：いいんじゃ）
+公開ページ：https://kensho-goto.github.io/shosa-simulator/ （合言葉なしで開けます。2026-12-02 に外しました）
 
-main に取り込むと、公開ページは自動で新しくなります（`.github/workflows/pages.yml`）。合言葉の画面は `src/gate.js` です。この PC で開くとき（127.0.0.1）は合言葉を聞きません。
+main に取り込むと、公開ページは自動で新しくなります（`.github/workflows/pages.yml`）。
 
 ## 動かし方
 

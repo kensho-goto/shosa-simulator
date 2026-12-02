@@ -45,8 +45,6 @@ async function hold(id, cond, ms = 15000) {
 }
 const gk = () => ev(() => { const g = window.__shosa.gk || {}; return { visit: g.visit, day: g.day, gift: g.gift, bare: g.bare, demo: g.demo, phase: g.phase, upto: g.upto }; });
 await p.addInitScript(([l, daily]) => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l, langChosen: true }; if (daily && !d.genkan) d.genkan = { cleared: 3, visit: 4, ver: 3 }; localStorage.setItem(k, JSON.stringify(d)); }, [lang, process.env.DAILY === '1']);
-// 公開ページの合言葉の画面を通る（合言葉そのものではなく、ページに書かれている目印の値を入れる）
-await p.addInitScript(() => { try { localStorage.setItem('shosa.member', 'c6ba94d4d25addaa53479c5f0b3044386e5ac9da7214fea34476dcbb27d9f3f5'); } catch (e) {} });
 if (process.env.HIDEHUD === '1') await p.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#gk .gk-day,#gk .gk-gaman,#gk .gk-new,#gk .gk-goal,#gk .gk-verbs,#gk .gk-tip,#gk .gk-pip,#pauseBtn{visibility:hidden!important}'; document.head.appendChild(st); }); });
 const qs = [phone && 'touch=1', VISIT && `visit=${VISIT}`].filter(Boolean).join('&');
 await p.goto(url + (qs ? '?' + qs : ''));
