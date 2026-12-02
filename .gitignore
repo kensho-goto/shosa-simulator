@@ -3,3 +3,5 @@ playtest-shots/
 .DS_Store
 *.log
 dev/
+_site/
+.wrangler/
