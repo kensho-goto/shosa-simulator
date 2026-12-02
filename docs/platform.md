@@ -20,7 +20,7 @@
 |---|---|---|---|
 | **CrazyGames** | 最初の読みこみ 50MB 以下（スマホの目立つ場所は 20MB 以下）。全体 250MB・1500ファイルまで。本公開には SDK を入れる（[技術の決まり](https://docs.crazygames.com/requirements/technical/)・[はじめに](https://docs.crazygames.com/requirements/intro/)） | 22.6MB で 50MB の内側。スマホの目立つ場所（20MB）は、形の圧縮で届く見込み | **いちばん近い**。パソコンの横画面・短い遊び・反応で笑う作りが合う |
 | **Poki** | 最初の読みこみ 8MB 以下が目安（[決まり](https://sdk.poki.com/requirements)） | 22.6MB は大きすぎる。人物を後から読む形＋圧縮が要る | 今のままでは難しい |
-| **自分のページ（GitHub Pages・Cloudflare）** | 決まりなし | 2026-12-02 に Cloudflare にも出した：https://shosa-simulator.asobiba-games.workers.dev （`npm run deploy:cf`。GitHub Pages と同じ `tools/build-site.sh` でファイルを集める） | 試遊会・人に見せる用。合言葉はいまのまま |
+| **自分のページ（Cloudflare）** | 決まりなし | 2026-12-02 から https://shosa-simulator.asobiba-games.workers.dev/ だけで進める（`npm run deploy:cf`）。名前の入る GitHub Pages は閉じた | 試遊会・人に見せる用。合言葉はいまのまま |
 | **スマホのホーム画面に置く（PWA）** | ページに設定ファイルとアイコンがあれば、ホーム画面に置ける | v3-E で設定ファイル（`manifest.webmanifest`）とアイコンを足した。通信がない時に遊べる仕組み（service worker）はまだ | 遊ぶ人が「ホームに追加」するだけ。お金はかからない |
 | Steam・App Store | パソコン用の箱やアプリへの包み直し・審査・登録料 | 大きな作業が要る | 遊ぶ人の声が集まってから考える |
 
@@ -34,4 +34,4 @@
 
 - `assets/brand/og-ja.jpg`・`og-en.jpg`（1200×630）：ゲームの中で撮った反応の瞬間＋ロゴ＋「おじゃまします！／OJAMA SHIMASU!」。
 - `assets/brand/icon-*.png`：赤地に「所!」。
-- ページの共有の絵は、いまは相対の住所（`assets/brand/og-en.jpg`）。SNS によっては絶対の住所でないと出ないので、公開先が決まったら書きかえる（公開の住所に本人の名前を入れない、という決まりがあるため、いまの住所では書いていない）。
+- ページの共有の絵は、公開先の住所つき（`https://shosa-simulator.asobiba-games.workers.dev/assets/brand/og-ja.jpg`）。2026-12-02 に公開先が決まったので書きかえた。
