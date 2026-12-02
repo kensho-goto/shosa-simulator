@@ -79,7 +79,15 @@ function applyToon() {
   for (const p of Object.values(props)) if (p.mats) p.mats = p.mats.map(m => toonCache.get(m) || m);
   const fx = outlineRenderer(r);
   R.ao.enabled = false;
-  R.render = () => fx.render(R.scene, R.camera);
+  // 小窓（横から見た自分など）：R.pip = { cam, x, y, w, h } があれば、本画面のあとに重ねて描く
+  R.render = () => {
+    fx.render(R.scene, R.camera);
+    const P = R.pip; if (!P) return;
+    const sz = r.getSize(new THREE.Vector2());
+    r.setScissorTest(true); r.setScissor(P.x, P.y, P.w, P.h); r.setViewport(P.x, P.y, P.w, P.h);
+    fx.render(R.scene, P.cam);
+    r.setScissorTest(false); r.setViewport(0, 0, sz.x, sz.y);
+  };
   R.toon = true;
   document.body.classList.add('toon');
 }
@@ -287,11 +295,12 @@ function showGenkanEnd(res) {
   $('geTitle').textContent = en ? `${vName} · Day ${res.day} — what they were really thinking` : `${vName}　${res.day}日目　みんなの心の声`;
   const stamp = res.sentOff ? (en ? 'SENT HOME…' : '追い返された……') : res.pass ? (en ? 'PASSED!' : '合格！') : (en ? 'TRY AGAIN' : 'もう一度');
   $('geStamp').textContent = stamp; $('geStamp').className = res.sentOff ? 'off' : res.pass ? 'pass' : 'fail';
-  $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${res.total}</span><small>${en ? 'manners you got right (pass: miss 1 at most)' : 'できた作法（合格は、まちがい1つまで）'}</small>`;
+  $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${res.total}</span><small>${en ? 'manners you got right (pass: miss 1 at most)' : 'できた作法（合格は、まちがい1つまで）'}</small><em>${en ? 'Grace' : '所作点'} <b>${res.score}</b> / ${res.maxScore}${res.best ? `　${en ? 'Beautiful' : '見事'} ×${res.best}` : ''}</em>`;
   const rows = res.rules.map(id => GK_RULES.find(R => R.id === id)).map(R => ({ R, r: res.rec[R.id] })).sort((a, b) => (a.r ? (a.r.ok ? 1 : 0) : 2) - (b.r ? (b.r.ok ? 1 : 0) : 2));
   $('geList').innerHTML = rows.map(({ R, r }) => {
     if (!r) return `<div class="q"><i>？</i><p class="v">${en ? 'Not discovered yet.' : 'まだ気づいていない作法'}</p></div>`;
-    return `<div class="${r.ok ? 'ok' : 'ng'}"><i>${r.ok ? '◎' : '✕'}</i><p class="v"><span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}</p></div>`;
+    const stars = r.ok ? `<s>${'★'.repeat(r.g || 2)}${'☆'.repeat(3 - (r.g || 2))}</s>` : '';
+    return `<div class="${r.ok ? 'ok' : 'ng'}${r.g === 3 ? ' best' : ''}"><i>${r.ok ? '◎' : '✕'}</i><p class="v">${stars}<span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}</p></div>`;
   }).join('');
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('geBonus').innerHTML = `${en ? 'Reactions collected' : 'あつめた反応'} <b>${have}</b> / ${GK_KEYS.length}` + (res.newSeen.length ? `<em>${en ? `NEW +${res.newSeen.length}` : `新しい反応 +${res.newSeen.length}`}</em>` : '');
@@ -304,7 +313,7 @@ function showGenkanEnd(res) {
   $('geNext').textContent = next;
   const nb = document.querySelector('#genkanEnd [data-act=genkanNext] b');
   nb.textContent = res.pass ? (en ? 'NEXT VISIT' : '次の訪問へ') : (en ? 'TRY AGAIN' : 'もう一度');
-  window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
+  window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, score: res.score, maxScore: res.maxScore, best: res.best, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
   showScreen('genkanEnd');
 }
 // 反応図鑑：見た反応は、叫びと理由。見ていない反応は「？」

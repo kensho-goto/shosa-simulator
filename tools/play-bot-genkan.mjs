@@ -26,7 +26,7 @@ const verbs = () => ev(() => window.__shosa.gk?.verbs || []);
 const hasVerb = id => until(i => (window.__shosa.gk?.verbs || []).includes(i) || window.__shosa.gk?.sentOff, id);
 const off = () => ev(() => !!window.__shosa.gk?.sentOff);
 // ボタンを押す（スマホは指、PCはキー）
-const KEY = { bow: ' ', walk: ' ', rotL: 'q', rotR: 'e', movL: 'a', movR: 'd' };
+const KEY = { bow: ' ', walk: ' ', talk: '1', rotL: 'q', rotR: 'e', movL: 'a', movR: 'd' };
 async function tap(id) {
   await until(() => !window.__shosa.gk?.reacting, null, 20000);
   await hasVerb(id); if (await off()) return;
@@ -63,7 +63,7 @@ async function playGood(tag) {
   await hold('bow', () => window.__shosa.gk.myBow >= 28);
   await W(200); await shot(`${tag}-bow`);
   if (g.bare && process.env.GIFTWRONG !== '1') { await tap('items'); await tap('iSocks'); await W(1600); }
-  await tap('talk'); await tap('gName');
+  await hold('talk', () => (window.__shosa.gk.talkT || 0) >= window.__shosa.gk.nameEnd + 0.15);
   if (process.env.GIFTWRONG === '1' ? g.gift === 'sweets' : g.gift === 'ice') { await tap('give'); await W(2600); }
   if (process.env.GIFTWRONG === '1' && g.bare) { /* はだしのまま */ }
   await until(() => window.__shosa.gk.dozo, null, 15000); await W(1500);
@@ -95,8 +95,8 @@ async function playFunny(tag) {
   await until(() => window.__shosa.gk.momBow > 3, null, 15000);
   await hold('bow', () => window.__shosa.gk.myBow >= 60); await W(300); await shot(`${tag}-deep`); await W(3500);
   await tap('items'); await tap('iPhone'); await W(600);
-  await tap('talk'); await tap('gLong'); await W(1500);
-  await tap('turn'); await W(800); await shot(`${tag}-turned`);
+  await hold('talk', () => (window.__shosa.gk.talkT || 0) >= 2.8); await W(1500);
+  await hold('rotL', () => Math.abs(Math.atan2(Math.sin(window.__shosa.gk.yaw || 0), Math.cos(window.__shosa.gk.yaw || 0))) > 2.6, 4000); await W(800); await shot(`${tag}-turned`);
   await tap('up');
   if (!(await off())) { await until(() => window.__shosa.gk.phase === 'shoes' || window.__shosa.gk.sentOff, null, 20000); await tap('kneel'); await W(400); await tap('put'); }
   if (!(await off())) { await until(() => window.__shosa.gk.phase === 'hall' || window.__shosa.gk.sentOff, null, 20000); await tap('slip'); await hold('walk', () => window.__shosa.gk.phase !== 'hall' || window.__shosa.gk.z >= 2.45 || window.__shosa.gk.sentOff); }
@@ -108,12 +108,13 @@ for (let round = 0; round < (CHAIN ? 9 : 1); round++) {
   await startTap(`start-r${round}`);
   const g = await gk(); const tag = `v${g.visit}d${g.day}`;
   await until(() => window.__shosa.gk?.phase === 'doma'); await W(300); await shot(`${tag}-doma`);
+  await ev(() => { window.__idle = 0; window.__playT = 0; let last = performance.now(); const f = () => { const n = performance.now(), d = (n - last) / 1000; last = n; const g = window.__shosa.gk; if (g && window.__shosa.mode !== 'result') { window.__playT += d; if (!(g.verbs || []).length || document.body.classList.contains('gk-react')) window.__idle += d; } window.__idleRaf = requestAnimationFrame(f); }; f(); });
   try {
     if (skill === 'good') await playGood(tag); else if (skill === 'funny') await playFunny(tag); else await playNaive(tag);
   } catch (e) { console.log('step error:', e.message.slice(0, 120), await gk()); }
   await until(() => window.__shosa.mode === 'result', null, 40000); await W(1200); await shot(`${tag}-end`);
-  const r = await ev(() => window.__shosa.result);
-  log.push({ visit: r.visit, day: r.day, ok: `${r.ok}/${r.total}`, pass: r.pass, sentOff: r.sentOff, gift: g.gift, bare: g.bare, demo: g.demo, miss: Object.entries(r.rec).filter(([, v]) => !v.ok).map(([k]) => k), newSeen: r.newSeen });
+  const r = await ev(() => window.__shosa.result); const idle = await ev(() => window.__idle), playT = await ev(() => window.__playT);
+  log.push({ visit: r.visit, day: r.day, ok: `${r.ok}/${r.total}`, score: `${r.score}/${r.maxScore}`, best: r.best, idle: +idle.toFixed(1), playT: +playT.toFixed(1), pass: r.pass, sentOff: r.sentOff, gift: g.gift, bare: g.bare, demo: g.demo, miss: Object.entries(r.rec).filter(([, v]) => !v.ok).map(([k]) => k), newSeen: r.newSeen });
   if (!CHAIN || r.visit >= 6) break;
   await p.click('[data-act=genkanNext]');
 }

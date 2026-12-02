@@ -533,3 +533,15 @@ body.gk-wait #gk .gk-gaman{visibility:hidden}
   #gkBookList{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));max-height:calc(100vh - 130px)} #gkBookList b{font-size:18px} #gkBookList p{font-size:10px} #gkBook .lead{font-size:12px}
 }
 @media (max-height:460px){#title nav button[data-act=gkBook]{display:none} #genkanEnd h2{font-size:17px}}
+/* ---- 玄関 v3：ほめ言葉・横からの小窓・がまんの回復 ---- */
+#gk .gk-word{position:absolute;transform:translate(-50%,-100%) rotate(-4deg);font-family:"Dela Gothic One",sans-serif;font-weight:400;white-space:nowrap;pointer-events:none;paint-order:stroke fill;animation:gkmk .35s cubic-bezier(.2,1.8,.4,1)}
+#gk .gk-word.good{font-size:clamp(26px,3.2vw,42px);color:#fff;-webkit-text-stroke:9px var(--edge)}
+#gk .gk-word.best{font-size:clamp(40px,5.6vw,76px);color:var(--yellow);-webkit-text-stroke:12px var(--edge);filter:drop-shadow(0 5px 0 var(--edge))}
+#gk .gk-pip{position:absolute;pointer-events:none;outline:5px solid var(--edge);box-shadow:0 0 0 2px #fff inset;transition:opacity .2s}
+#gk .gk-pip[hidden]{display:none}
+#gk .gk-pip b{position:absolute;left:8px;bottom:4px;font-size:13px;color:#fff;-webkit-text-stroke:4px var(--edge);paint-order:stroke fill}
+#gk .gk-gaman i.heal{animation:gkheal .8s ease-out}
+@keyframes gkheal{0%{transform:scale(.3);color:#fff}60%{transform:scale(1.5)}100%{transform:scale(1)}}
+#geScore em{display:block;font-style:normal;font-size:clamp(14px,1.7vw,19px);margin-top:4px;color:var(--yellow);-webkit-text-stroke:4px var(--edge);paint-order:stroke fill}
+#geScore em b{font-size:1.4em}
+#geList s{text-decoration:none;color:var(--yellow);letter-spacing:.05em;font-size:15px;margin-right:6px;-webkit-text-stroke:3px var(--edge);paint-order:stroke fill}

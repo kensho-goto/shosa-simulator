@@ -18,12 +18,12 @@ export class Sound {
     const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = loop; return s;
   }
   env(node, t0, a, peak, dec) { const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); node.connect(g).connect(this.master); return g; }
-  play(kind, k = 1) {
+  play(kind, k = 1, pitch = 1) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
     const tone = (freq, type, a, peak, dec, glide) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + a + dec); this.env(o, t, a, peak * k, dec); o.start(t); o.stop(t + a + dec + 0.05); };
     const burst = (dur, fType, freq, q, peak, a = 0.005) => { const n = this.noise(dur + 0.1); const f = c.createBiquadFilter(); f.type = fType; f.frequency.value = freq; f.Q.value = q; n.connect(f); this.env(f, t, a, peak * k, dur); n.start(t); n.stop(t + dur + 0.1); };
     switch (kind) {
-      case 'rustle': burst(0.35, 'bandpass', 3200, 0.8, 0.06, 0.08); break;               // 衣ずれ
+      case 'rustle': burst(0.35, 'bandpass', 3200 * pitch, 0.8, 0.06, 0.08); break;               // 衣ずれ
       case 'step': burst(0.08, 'lowpass', 500, 1, 0.25); break;                            // 足音
       case 'creak': tone(180, 'sawtooth', 0.02, 0.05, 0.4, 120); burst(0.3, 'bandpass', 900, 6, 0.08); break; // きしみ
       case 'thud': tone(90, 'sine', 0.005, 0.5, 0.35, 45); burst(0.12, 'lowpass', 700, 1, 0.3); break;          // 物が落ちる
@@ -47,5 +47,15 @@ export class Sound {
       case 'rin': tone(1560, 'sine', 0.003, 0.16, 2.6); tone(2350, 'sine', 0.003, 0.06, 1.8); tone(3900, 'sine', 0.002, 0.03, 0.9); break; // おりん
       case 'slurp': { const n = this.noise(0.4); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.28); n.connect(f); this.env(f, t, 0.03, 0.22 * k, 0.28); n.start(t); n.stop(t + 0.4); break; } // ずるっ
     }
+  }
+  // しゃべり音：言葉に聞こえない短い声（人ごとの高さ）。1文字ごとに鳴らす
+  voice(who) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    const now = performance.now(); if (now - (this._vAt || 0) < 55) return; this._vAt = now;
+    const P = { player: 150, father: 105, mother: 255, partner: 300 }[who] || 200;
+    const f = P * (0.85 + Math.random() * 0.35);
+    const o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.18 : 0.86), t + 0.07);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 900; bp.Q.value = 1.4;
+    o.connect(bp); this.env(bp, t, 0.008, 0.11, 0.07); o.start(t); o.stop(t + 0.1);
   }
 }

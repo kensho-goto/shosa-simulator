@@ -99,16 +99,25 @@ const UI = {
   start: J('START', 'スタート'), startHint: J('click or press Space', 'クリック／スペースキー'),
   bow: J('Bow', 'お辞儀'), talk: J('Talk', '話す'), up: J('Step up', '上がる'), turn: J('Turn around', '向きを変える'),
   items: J('Your things', '持ち物'), give: J('Hand over', '渡す'), back: J('Never mind', 'やめる'),
-  gName: J('“Nice to meet you. I’m Takahashi.”', '「はじめまして。高橋と申します」'),
-  gDomo: J('“Oh, hi — nice to meet you.”', '「どうも、はじめまして」'),
-  gLong: J('“Thank you for inviting me today. My name is…” (the full greeting)', '「本日はお招きいただき……」（ていねいなあいさつ）'),
-  gOjama: J('“Ojama shimasu.” (Sorry to intrude.)', '「おじゃまします」'),
+  rot: J('Turn', '回る'), pip: J('from the side', '横から'),
+  best: J('BEAUTIFUL!', '見事！'), good: J('Good', 'よい'), sync: J('IN SYNC!', 'ピタッ！'),
   iSocks: J('Socks', '靴下'), iHanky: J('Handkerchief', 'ハンカチ'), iPhone: J('Phone', 'スマホ'),
   kneel: J('Kneel down', 'しゃがむ'), goIn: J('Go inside', '奥へ進む'),
   rotL: J('Turn', '回す'), rotR: J('Turn', '回す'), movL: J('Move', '動かす'), movR: J('Move', '動かす'), put: J('Put down', '置く'),
   walk: J('Walk', '歩く'), step1: J('One step', '一歩'), slip: J('Slippers', 'スリッパ'),
   newShout: J('NEW! Added to the reaction book', 'NEW！ 反応図鑑に追加'),
 };
+
+// あいさつ（「話す」を押している間だけ話しつづける。どこで止めるかが腕前）
+//  はじめまして → 名前 → （少し間）→ 本日はお招きいただき…… と、押しつづけると長いあいさつになる
+const GREET = {
+  ja: [['はじめまして。', 0, 0.8], ['高橋と申します。', 0.8, 1.0], ['本日はお招きいただき、', 2.25, 1.1], ['誠にありがとうございます。', 3.35, 1.1], ['わたくし、美咲さんとは——', 4.45, 1.2]],
+  en: [['Nice to meet you. ', 0, 0.8], ['I’m Takahashi. ', 0.8, 1.0], ['Thank you so much for ', 2.25, 1.1], ['inviting me today. ', 3.35, 1.1], ['Misaki and I have been— ', 4.45, 1.2]],
+};
+const NAME_END = 1.8, LONG_AT = 2.75, GREET_END = 5.65;
+const greetText = (L, t) => GREET[L].map(([s, a, d]) => t <= a ? '' : s.slice(0, Math.ceil(s.length * Math.min(1, (t - a) / d)))).join('');
+// 腕前（0＝まちがい、1＝ふつう、2＝よい、3＝見事）
+export const GRADE_NAME = [J('Miss', 'まちがい'), J('OK', 'ふつう'), J('Good', 'よい'), J('Beautiful', '見事')];
 
 // ================= 手土産の袋（名前が両面に書いてある） =================
 let BAGS = null;
@@ -140,9 +149,9 @@ function gkHud(ctx) {
     show(on) { root.hidden = !on; document.body.classList.toggle('genkan', on); },
     goal(text) { q('.gk-goal').textContent = text || ''; },
     day(text) { q('.gk-day').textContent = text || ''; },
-    gaman(left, hit) {
+    gaman(left, hit, heal) {
       const el = q('.gk-gaman'); if (!el) return;
-      el.innerHTML = `<small>${esc(T(J('patience', 'がまん')))}</small>` + Array.from({ length: GAMAN }, (_, i) => `<i class="${i < left ? '' : 'x'}${hit && i === left ? ' hit' : ''}">♨</i>`).join('');
+      el.innerHTML = `<small>${esc(T(J('Patience', 'がまん')))}</small>` + Array.from({ length: GAMAN }, (_, i) => `<i class="${i < left ? '' : 'x'}${hit && i === left ? ' hit' : ''}${heal && i === left - 1 ? ' heal' : ''}">♨</i>`).join('');
     },
     // はじめの画面：訪問・日・目的・今日の条件・スタート。押すまで始まらない
     async start(ctx, big, sub, goal, note, label, hint) {
@@ -195,8 +204,73 @@ function gkHud(ctx) {
       });
       ctx.onAbort(() => el.remove());
     },
+    // ほめ言葉（見事・よい）：頭の上から、ふわっと上がって消える
+    word(actor, text, kind = 'good', sec = 1.4) {
+      const el = document.createElement('span'); el.className = 'gk-word ' + kind; el.textContent = text;
+      q('.gk-marks').appendChild(el);
+      let t = 0;
+      const stop = ctx.every(dt => {
+        t += dt;
+        const p = actor.headPos().add(V3(0, 0.34 + t * 0.12, 0)).project(ctx.R.camera);
+        el.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+        el.style.opacity = p.z < 1 ? Math.min(1, (sec - t) * 3) : 0;
+        if (t >= sec) { stop(); el.remove(); }
+      });
+      ctx.onAbort(() => el.remove());
+    },
   };
   return H;
+}
+
+// ================= 花びら（見事の時に舞う） =================
+let PETALS = null;
+function petals(ctx, at, n = 26) {
+  if (!PETALS) {
+    PETALS = [];
+    const geo = new THREE.PlaneGeometry(0.035, 0.024);
+    const cols = ['#ffc6d6', '#ffb0c8', '#fff2a8', '#ffd9e4'];
+    for (let i = 0; i < 40; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cols[i % cols.length], side: THREE.DoubleSide, transparent: true, toneMapped: false, depthWrite: false }));
+      m.userData.noToon = true; m.material.userData.outlineParameters = { visible: false }; m.visible = false; ctx.R.scene.add(m); PETALS.push(m);
+    }
+  }
+  const live = PETALS.slice(0, n).map((m, i) => {
+    const a = Math.random() * PI * 2, sp = 0.5 + Math.random() * 0.9;
+    m.position.copy(at); m.visible = true; m.material.opacity = 1;
+    return { m, v: V3(Math.cos(a) * sp * 0.6, 0.6 + Math.random() * 0.9, Math.sin(a) * sp * 0.6), w: V3(Math.random() * 9, Math.random() * 9, Math.random() * 9), t: 0 };
+  });
+  let t = 0;
+  const stop = ctx.every(dt => {
+    t += dt;
+    for (const p of live) { p.v.y -= 1.6 * dt; p.v.multiplyScalar(1 - 1.8 * dt); p.v.y = Math.max(p.v.y, -0.35); p.m.position.addScaledVector(p.v, dt); p.m.position.x += Math.sin(t * 5 + p.w.x) * 0.002; p.m.rotation.set(t * p.w.x, t * p.w.y, t * p.w.z); p.m.material.opacity = Math.max(0, Math.min(1, (2.2 - t) * 1.5)); }
+    if (t > 2.2) { stop(); live.forEach(p => { p.m.visible = false; }); }
+  });
+  ctx.onAbort(() => { stop(); live.forEach(p => { p.m.visible = false; }); });
+}
+
+// ================= 横から見た自分（お辞儀の間だけ、小窓に出る） =================
+function pipView(ctx) {
+  const R = ctx.R, cam = new THREE.PerspectiveCamera(34, 1.4, 1.95, 9);   // 近くの壁は切って、中の人だけ見る
+  const frame = document.querySelector('#gk .gk-pip');
+  let on = 0;
+  const api = {
+    update(dt, show, player, other) {
+      on = show ? 1 : Math.max(0, on - dt * 1.6);
+      if (!R.toon || on <= 0) { R.pip = null; if (frame) frame.hidden = true; return; }
+      const mid = player.pos.clone().lerp(other ? other.pos : player.pos, other ? 0.5 : 0);
+      const f = V3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), side = V3(f.z, 0, -f.x);
+      cam.position.copy(mid).addScaledVector(side, -2.6).add(V3(0, 1.0, 0));
+      cam.lookAt(mid.x, mid.y + 0.85, mid.z);
+      const w = Math.round(Math.min(280, innerWidth * 0.26)), h = Math.round(w / 1.4);
+      const x = innerWidth - w - 18, yTop = Math.round(innerHeight * 0.16);
+      cam.aspect = w / h; cam.updateProjectionMatrix();
+      R.pip = { cam, x, y: innerHeight - yTop - h, w, h };
+      if (frame) { frame.hidden = false; Object.assign(frame.style, { left: x + 'px', top: yTop + 'px', width: w + 'px', height: h + 'px', opacity: Math.min(1, on * 2) }); }
+    },
+    off() { R.pip = null; if (frame) frame.hidden = true; on = 0; },
+  };
+  ctx.onAbort(() => api.off());
+  return api;
 }
 
 class SentOff extends Error {}
@@ -223,15 +297,32 @@ export async function runGenkan(ctx, api) {
   const rec = {}, bonus = [];
   let gaman = GAMAN, sentOff = false;
   H.gaman(gaman);
-  const record = (id, ok, who, en, ja, shout) => {
-    if (rec[id] || sentOff || !RIDS.includes(id)) return; rec[id] = { ok, who, voice: J(en, ja) }; st.rec = rec;
-    if (!ok) { if (shout) react(who, shout); loseGaman(); }
-    if (ok && !queued) { const a = A[who]; a.s.smile = Math.max(a.s.smile, 0.7); a.gesture('nod', 0.9); H.mark(a, '♪', 1.3); ctx.sfx.play('good', 0.7); }
+  // 1つの動きで、がまんが2つ減らないようにする（お辞儀の深さと上げる間は、同じお辞儀）
+  const GROUP = { bowDepth: 'bow', bowLift: 'bow' }, lost = new Set();
+  const record = (id, ok, who, en, ja, shout, g = 2, quiet = false) => {
+    if (rec[id] || sentOff || !RIDS.includes(id)) return; rec[id] = { ok, g: ok ? g : 0, who, voice: J(en, ja) }; st.rec = rec;
+    if (!ok) { if (shout) react(who, shout); const grp = GROUP[id] || id; if (!lost.has(grp)) { lost.add(grp); loseGaman(); } }
+    if (ok && !quiet && !queued) praise(who, g);
+  };
+  // うまくできた時：見事＝スロー・花びら・高い音・大きな字。よい＝ほめ言葉。ふつう＝うなずき
+  const praise = (who, g, word) => {
+    const a = A[who]; a.s.smile = Math.max(a.s.smile, g >= 2 ? 0.8 : 0.5); a.gesture('nod', 0.9);
+    if (g >= 3) {
+      ctx.slowmo(0.4, 0.5); ctx.sfx.play('best', 0.9); ctx.sfx.music && ctx.sfx.music.lift();
+      petals(ctx, player.headPos().lerp(a.headPos(), 0.5).add(V3(0, 0.25, 0)));
+      H.word(a, word || T(UI.best), 'best', 1.6);
+    } else if (g === 2) { ctx.sfx.play('good', 0.7); H.word(a, word || T(UI.good) + '♪', 'good', 1.3); }
+    else { ctx.sfx.play('good', 0.4); H.mark(a, '♪', 1.1); }
   };
   const loseGaman = () => {
     if (sentOff) return;
     gaman = Math.max(0, gaman - 1); st.gaman = gaman; H.gaman(gaman, true);
     if (gaman === 0) { sentOff = true; st.sentOff = true; react('father', 'kaere', false, true); }
+  };
+  // 場面が変わると、がまんが1つ戻る（はじめての人も、先の作法まで見られるように）
+  const heal = () => {
+    if (sentOff || gaman >= GAMAN) return;
+    gaman += 1; st.gaman = gaman; H.gaman(gaman, false, true); ctx.sfx.play('chimeLo', 0.4);
   };
   const chk = () => { if (sentOff) throw new SentOff(); };
   const U = f => ctx.until(dt => sentOff || f(dt));
@@ -239,7 +330,13 @@ export async function runGenkan(ctx, api) {
   // ---- 大きな反応：その人の顔のアップ → まっ赤 → 頭がふくらむ → 集中線と叫び → 湯気 ----
   let reactQ = Promise.resolve(), reacting = false, skip = false;
   const shoutEl = document.querySelector('#gk .gk-shout'), newEl = document.querySelector('#gk .gk-new');
-  const onSkip = e => { if (!reacting) return; if (e.type === 'keydown' && (e.repeat || ![' ', 'Enter'].includes(e.key))) return; if (e.target && e.target.closest && e.target.closest('#pauseBtn')) return; skip = true; };
+  let skipTalk = false;
+  const onSkip = e => {
+    if (!reacting) { // 台詞は、画面（ボタン以外）を押すか Enter で飛ばせる
+      if (e.type === 'keydown' ? e.key === 'Enter' && !e.repeat : !(e.target && e.target.closest && e.target.closest('button,.vb,#pauseBtn'))) skipTalk = true;
+      return;
+    }
+    if (e.type === 'keydown' && (e.repeat || ![' ', 'Enter'].includes(e.key))) return; if (e.target && e.target.closest && e.target.closest('#pauseBtn')) return; skip = true; };
   addEventListener('pointerdown', onSkip, true); addEventListener('keydown', onSkip, true);
   ctx.onAbort(() => { removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); });
   // カメラの向きを選ぶ：壁・戸・靴箱・人でさえぎられない向きを、斜めの順にためす
@@ -303,12 +400,17 @@ export async function runGenkan(ctx, api) {
   const react = (who, key, _j, force) => { if (sentOff && !force) return reactQ; queued++; reactQ = reactQ.then(() => bigReact(A[who], key)).finally(() => { queued--; }); return reactQ; };
   ctx.onAbort(() => { document.body.classList.remove('gk-react'); if (shoutEl) shoutEl.innerHTML = ''; });
   const say = (who, en, ja, sec = 2.2) => { ctx.hud.say(T(NAME[who]), L === 'ja' ? ja : en, sec + 0.3); ctx.talking = who; };
-  const talk = async (who, en, ja, sec = 2.2) => { say(who, en, ja, sec); await ctx.wait(sec); if (ctx.talking === who) ctx.talking = null; };
+  const talk = async (who, en, ja, sec = 2.2) => {
+    say(who, en, ja, sec); skipTalk = false; let t = 0;
+    await ctx.until(dt => (t += dt) >= sec || (skipTalk && t > 0.3));
+    skipTalk = false; if (ctx.talking === who) ctx.talking = null;
+  };
   const aside = (en, ja, sec = 2.2) => ctx.hud.aside(L === 'ja' ? ja : en, sec);
   const result = (extra = {}) => {
     const ok = RIDS.filter(id => rec[id] && rec[id].ok).length;
     const miss = RIDS.length - ok;
-    return { day, visit: V, rules: RIDS, rec, bonus, ok, total: RIDS.length, miss, sentOff, pass: !sentOff && miss <= 1, seen, newSeen, giftType, ...extra };
+    const score = RIDS.reduce((s, id) => s + (rec[id] ? rec[id].g : 0), 0), best = RIDS.filter(id => rec[id] && rec[id].g === 3).length;
+    return { day, visit: V, rules: RIDS, rec, bonus, ok, total: RIDS.length, miss, sentOff, score, maxScore: RIDS.length * 3, best, pass: !sentOff && miss <= 1, seen, newSeen, giftType, ...extra };
   };
 
   // ---------- 舞台：玄関 ----------
@@ -330,47 +432,68 @@ export async function runGenkan(ctx, api) {
   H.goal(T(UI.goal) + (giftType ? '　' + T(J(giftType === 'ice' ? '(You’re carrying: ice cream)' : '(You’re carrying: yōkan)', giftType === 'ice' ? '（持ち物：アイスの手土産）' : '（持ち物：ようかんの手土産）')) : '')); H.day(T(UI.day(V, day)));
   const notes = [V.note && T(V.note), giftType && T(UI.giftNote(giftType)), V.free && V.bare && T(VISITS[3].note), V.free && !V.demo && T(VISITS[1].note), V.n === 5 && T(VISITS[3].note), V.n === 5 && T(VISITS[1].note)].filter(Boolean);
   await H.start(ctx, T(V.free ? VISIT_FREE.name : UI.visit(V)), `${V.free ? '' : T(V.name) + '　'}${T(UI.dayOnly(day))}`, T(UI.goal), notes.join(' ／ '), T(UI.start), T(UI.startHint));
-  await ctx.wait(0.3);
-  if (day > 1) { aside(UI.loop.en, UI.loop.ja, 2.4); await ctx.wait(2.2); }
+  if (day > 1) aside(UI.loop.en, UI.loop.ja, 2.0);
   mother.lookAt(player); player.lookAt(mother); if (V.demo) partner.lookAt(mother);
   ctx.sfx.play('door');
-  await ctx.wait(0.5);
-  say('mother', 'Welcome! You came all this way.', 'いらっしゃい。遠いところ、よく来てくれたわね。', 2.4);
+  await ctx.wait(0.25);
+  say('mother', 'Welcome! You came all this way.', 'いらっしゃい。よく来てくれたわね。', 2.0);
 
   let res = null;
   try {
     // ---------- 場面1：土間（お辞儀・話す・上がる・向きを変える・持ち物・渡す） ----------
     st.phase = 'doma';
-    let Tm = 0, dozo = false, greeted = null, named = false, stepped = false, bowAllowed = true, facingBack = false, sockOn = !V.bare, gave = false, phoned = false, busy = false;
+    let Tm = 0, dozo = false, dozoAt = null, greeted = null, named = false, stepped = false, bowAllowed = true, facingBack = false, sockOn = !V.bare, sockAt = null, gave = false, phoned = false, busy = false, turnedSeen = false, nudged = false;
     const momStart = vary ? rnd(1.4, 2.6) : 1.9, dozoWait = vary ? rnd(2.2, 3.6) : 2.8;
-    const mb = { st: 'wait', depth: vary ? rnd(26, 34) : 30, t: 0, upAt: null, doneAt: null, again: false };
-    st.momStart = momStart;
+    const mb = { st: 'wait', depth: vary ? rnd(26, 34) : 30, t: 0, downAt: null, upAt: null, doneAt: null, again: false };
+    st.momStart = momStart; st.nameEnd = NAME_END;
     let ep = null, epDone = false, bonked = false;
+    const pip = pipView(ctx);
+    // お辞儀の評価：深さ（30度前後が見事）と、お母さんと一緒に下げて一緒に上げたか（ずれが小さいほど見事）
     const evalBow = () => {
       if (epDone || !ep) return; epDone = true;
-      const d = ep.max;
+      const d = ep.max, gd = Math.abs(d - 30) <= 6 ? 3 : Math.abs(d - 30) <= 11 ? 2 : 1;
+      const sDiff = mb.downAt == null ? 9 : Math.abs(ep.t0 - mb.downAt), lDiff = mb.upAt == null || ep.upAt == null ? 9 : Math.abs(ep.upAt - mb.upAt);
+      const gl = sDiff <= 0.6 && lDiff <= 0.45 ? 3 : 2;
+      st.bowSync = { sDiff, lDiff, depth: d };
+      let okD = false, okL = false;
       if (ep.away) record('bowDepth', false, 'mother', '…He bowed to the door? Not to me?', '……戸のほうに、お辞儀？', 'back');
       else if (bonked) record('bowDepth', false, 'mother', 'Ouch… You didn’t have to go THAT deep.', 'あいたっ……そんなに深く下げなくても。');
       else if (d < 14) record('bowDepth', false, 'mother', '…Was that a nod? A bit casual.', '……今の、会釈？ ずいぶん軽いのね。', 'shallow');
       else if (d > 46) record('bowDepth', false, 'mother', 'So deep… Did he come to apologize for something?', 'そんなに深く……何か謝りに来たのかしら。', 'deep');
-      else { record('bowDepth', true, 'mother', 'Oh, a proper bow. Well raised.', 'あら、きちんとしたお辞儀。'); mother.s.smile = 0.5; }
+      else { okD = true; record('bowDepth', true, 'mother', gd === 3 ? 'What a beautiful bow. Not too light, not too heavy.' : 'Oh, a proper bow. Well raised.', gd === 3 ? 'きれいなお辞儀。軽すぎず、重すぎず。' : 'あら、きちんとしたお辞儀。', null, gd, true); mother.s.smile = 0.5; }
       if (ep.stuck) record('bowLift', false, 'mother', 'If you don’t come up, I can’t come up either…', '頭を上げてくれないと、こっちも上げられないわ……。');
       else if (ep.late) record('bowLift', false, 'mother', 'He bowed late, so I bowed again… and again.', '遅れて下げるから、つられてもう一回下げちゃった。');
-      else record('bowLift', true, 'mother', 'Down together, up together. Nice timing.', '一緒に下げて、一緒に上げて。いい間ね。');
+      else { okL = true; record('bowLift', true, 'mother', gl === 3 ? 'Down together, up together — like we’d practiced it.' : 'Down together, up together. Nice timing.', gl === 3 ? '一緒に下げて、一緒に上げて。息がぴったり。' : '一緒に下げて、一緒に上げて。いい間ね。', null, gl, true); }
+      // ほめ方：2つとも見事なら「ピタッ！」（スロー・花びら）
+      if (okD && okL && !queued) praise('mother', Math.min(gd, gl) >= 3 ? 3 : Math.max(2, Math.min(gd, gl)), gd === 3 && gl === 3 ? T(UI.sync) : null);
     };
+    let rustleAt = 0;
     const stopHook = ctx.every(dt => {
-      if (reacting || sentOff) return;
+      if (reacting || sentOff) { pip.update(dt, false, player); return; }
       Tm += dt; st.dozo = dozo; st.momBow = mother.s.bow; st.myBow = player.s.bow; st.mb = mb.st; st.Tm = Tm;
-      if (mb.st === 'wait' && Tm >= momStart) mb.st = 'down';
+      if (mb.st === 'wait' && Tm >= momStart) { mb.st = 'down'; mb.downAt = Tm; }
       if (mb.st === 'down') { mother.s.bow = Math.min(mb.depth, mother.s.bow + 45 * dt); if (mother.s.bow >= mb.depth) { mb.st = 'hold'; mb.t = 0; } }
-      if (mb.st === 'hold') { mb.t += dt; if (mb.t > 1.0 && !(ep && !ep.t1 && ep.max > 12 && mb.t < 1.6)) mb.st = 'up'; }
-      if (mb.st === 'up') { mother.s.bow = Math.max(0, mother.s.bow - 40 * dt); if (mother.s.bow <= 0.5) { mother.s.bow = 0; mb.st = 'done'; mb.upAt = mb.upAt ?? Tm; mb.doneAt = Tm; } }
+      if (mb.st === 'hold') { mb.t += dt; if (mb.t > 1.0 && !(ep && !ep.upAt && ep.max > 12 && mb.t < 1.6)) { mb.st = 'up'; mb.upAt = mb.upAt ?? Tm; } }
+      if (mb.st === 'up') { mother.s.bow = Math.max(0, mother.s.bow - 40 * dt); if (mother.s.bow <= 0.5) { mother.s.bow = 0; mb.st = 'done'; mb.doneAt = Tm; } }
       const held = bowAllowed && !busy && H.isHeld('bow');
+      const b0 = player.s.bow;
       if (held) player.s.bow = Math.min(80, player.s.bow + 52 * dt); else player.s.bow = Math.max(0, player.s.bow - 60 * dt);
+      // 体で感じる：深くなるほど低い衣ずれの音（10度ごと）。横から見た自分を小窓に出す
+      if (Math.floor(player.s.bow / 10) !== Math.floor(b0 / 10) && Tm - rustleAt > 0.08) { rustleAt = Tm; ctx.sfx.play('rustle', 0.25 + player.s.bow / 200, 1.25 - player.s.bow / 140); }
+      pip.update(dt, held || player.s.bow > 3, player, mother);
+      // 回る（押している間）。うしろを向いたら、お母さんが「？」
+      if (!busy && !stepped) {
+        const r = (H.isHeld('rotL') ? 1 : 0) - (H.isHeld('rotR') ? 1 : 0);
+        if (r) { player.yaw += r * 2.6 * dt; if (Math.random() < dt * 4) ctx.sfx.play('step', 0.2); }
+        const back = yawErr(player.yaw, 0) > 1.9;
+        if (back !== facingBack) { facingBack = back; st.facingBack = back; if (back) { player.lookAt(null, 0); if (!turnedSeen) { turnedSeen = true; H.mark(mother, '？', 1.2); } } else player.lookAt(mother); }
+        st.yaw = player.yaw;
+      }
       if (!epDone) {
         if (!ep && player.s.bow > 4) ep = { t0: Tm, max: 0, late: mb.st === 'done' && Tm - mb.doneAt > 0.3, away: facingBack };
         if (ep) {
           ep.max = Math.max(ep.max, player.s.bow);
+          if (!ep.upAt && !held && ep.max > 6) ep.upAt = Tm;
           if (!bonked && !ep.away && player.s.bow > 52 && mother.s.bow > 12) { bonked = true; ctx.sfx.play('bonk'); ctx.rig.shake = 0.03; mother.gesture('flinch', 0.8); player.gesture('flinch', 0.8); bonus.push('bonk'); react('mother', 'bonk'); }
           if (ep.late && !mb.again && player.s.bow > 14) { mb.again = true; mb.st = 'down'; mb.depth = 22; react('mother', 'pingpong'); }
           if (!ep.stuck && mb.st === 'done' && player.s.bow > 12 && Tm - mb.doneAt > 2.2) { ep.stuck = true; react('mother', 'stuck'); }
@@ -378,57 +501,61 @@ export async function runGenkan(ctx, api) {
         }
       }
       if (!dozo && !stepped && mb.st === 'done' && !ctx.talking && !busy && player.s.bow < 8 && (greeted ? Tm - greeted > 0.6 : Tm - mb.doneAt > dozoWait)) {
-        dozo = true; mother.s.smile = Math.max(mother.s.smile, 0.4); say('mother', 'Now, dōzo — please, come on up.', 'さあ、どうぞ上がって。', 2.2);
+        dozo = true; dozoAt = Tm; mother.s.smile = Math.max(mother.s.smile, 0.4); say('mother', 'Now, dōzo — please, come on up.', 'さあ、どうぞ上がって。', 2.2);
       }
     });
     const domaVerbs = () => H.verbs([
-      { id: 'bow', label: UI.bow, key: ' ', hold: true }, { id: 'talk', label: UI.talk, key: '1' }, { id: 'up', label: UI.up, key: '2' },
-      { id: 'turn', label: UI.turn, key: '3' }, { id: 'items', label: UI.items, key: '4' },
-      ...(bag && bagHeld ? [{ id: 'give', label: UI.give, key: '5' }] : []),
+      { id: 'bow', label: UI.bow, key: ' ', hold: true }, { id: 'talk', label: UI.talk, key: '1', hold: true }, { id: 'up', label: UI.up, key: '2' },
+      { id: 'items', label: UI.items, key: '3' },
+      ...(bag && bagHeld ? [{ id: 'give', label: UI.give, key: '4' }] : []),
+      { id: 'rotL', label: UI.rot, key: 'q', hold: true, icon: '⟲' }, { id: 'rotR', label: UI.rot, key: 'e', hold: true, icon: '⟳' },
     ]);
     domaVerbs();
+    // あいさつ：「話す」を押している間だけ話す。名前のあとで離すと短いあいさつ。押しつづけると長いあいさつ
+    const greet = async () => {
+      let t = 0, len = -1;
+      ctx.talking = 'player'; skipTalk = false;
+      await U(dt => {
+        if (reacting) return false;
+        if (!H.isHeld('talk')) return true;
+        t += dt; st.talkT = t;
+        const s = greetText(L, t);
+        if (s.length !== len) { if (s.length > len && len >= 0) ctx.sfx.voice && ctx.sfx.voice('player'); len = s.length; ctx.hud.say(T(NAME.player), esc(s), 1.6); }
+        return t >= LONG_AT;
+      });
+      chk();
+      st.talkT = t;
+      if (t < 0.25) { ctx.talking = null; ctx.hud.clearSay(); return; }        // ちょっと触っただけ
+      if (t < NAME_END) {
+        ctx.talking = null; greeted = greeted || Tm; H.mark(mother, '？', 1.4);
+        await ctx.wait(0.5);
+        await talk('mother', '…And you are?', '……ええと、お名前は？', 1.4);
+        if (!named) record('shortHello', false, 'mother', 'He never said his name. Just “nice to meet you”…', '「はじめまして」だけで、名前を言わなかったわね。', 'noName');
+        return;
+      }
+      if (t < LONG_AT) {
+        ctx.talking = null;
+        const g = t < GREET[L][2][1] ? 3 : 2;
+        await ctx.wait(0.5);
+        if (!named) { named = true; greeted = greeted || Tm; mother.gesture('nod'); record('shortHello', true, 'mother', g === 3 ? 'Short, clear, and he said his name. I like him.' : 'He said his name — then almost started a speech. Close one.', g === 3 ? 'はきはきして、名前もちゃんと。感じがいいわ。' : '名前は言えたけど、あいさつが長くなりかけたわね。', null, g); }
+        return;
+      }
+      // 長いあいさつ：止まらずに最後まで言い、お母さんが困る
+      busy = true;
+      await U(dt => { t += dt; const s = greetText(L, t); if (s.length !== len) { if (s.length > len) ctx.sfx.voice && ctx.sfx.voice('player'); len = s.length; ctx.hud.say(T(NAME.player), esc(s), 1.6); } return t >= GREET_END; });
+      chk(); ctx.talking = null; H.mark(mother, '…', 1.8);
+      await talk('mother', 'Ah— um… please, come up first?', 'あ、あの……まずは、上がって？', 1.8);
+      dozo = true; dozoAt = Tm; greeted = greeted || Tm; named = true;
+      record('shortHello', false, 'mother', 'A whole speech in the doorway… and it’s cold out here.', '玄関で長々と……寒いのに。', 'long');
+      busy = false;
+    };
     let nudge = 0;
-    const greetOpts = shuffle(['gName', 'gDomo', 'gLong', 'gOjama']);
-    st.greetOpts = greetOpts;
     while (!stepped) {
       let tap = null;
-      await U(dt => { tap = H.takeTap(); if (dozo && !stepped) nudge += dt; return !!tap || (nudge > 9 && !ctx.talking); });
+      await U(dt => { tap = H.takeTap(); if (!tap && !busy && H.isHeld('talk')) tap = 'talk'; if (dozo && !stepped) nudge += dt; return !!tap || (nudge > 9 && !ctx.talking); });
       chk();
-      if (!tap) { nudge = -20; if (V.demo) say('partner', '(…She said come up.)', '（……上がって、だって）', 1.8); else say('mother', '(…Please, come in?)', '（……どうぞ、上がって？）', 1.8); continue; }
-      if (tap === 'talk') {
-        busy = true;
-        H.verbs([...greetOpts.map((id, i) => ({ id, label: UI[id], key: String(i + 1) })), { id: 'back', label: UI.back, key: '5' }]);
-        let c = null; await U(() => (c = H.takeTap())); chk();
-        H.verbs([]);
-        if (c === 'gName') {
-          await talk('player', 'Nice to meet you. I’m Takahashi.', 'はじめまして。高橋と申します。', 1.8);
-          if (!named) { named = true; greeted = greeted || Tm; mother.gesture('nod'); record('shortHello', true, 'mother', 'Short, clear, and he said his name. I like him.', 'はきはきして、名前もちゃんと。感じがいいわ。'); }
-        } else if (c === 'gDomo') {
-          await talk('player', 'Oh, hi — nice to meet you.', 'どうも、はじめまして。', 1.4);
-          greeted = greeted || Tm; H.mark(mother, '？', 1.4);
-          await talk('mother', '…And you are?', '……ええと、お名前は？', 1.4);
-          record('shortHello', false, 'mother', 'He never said his name. “Oh, hi”…?', '「どうも」だけで、名前を言わなかったわね。', 'noName');
-        } else if (c === 'gLong') {
-          say('player', 'Today, on this most auspicious day, I humbly thank you for inviting me. My name is Takahashi, and Misaki and I have been—', '本日はお日柄もよく、お招きいただきまして誠にありがとうございます。わたくし高橋と申しまして、美咲さんとは——', 3.4);
-          await ctx.wait(2.6); H.mark(mother, '…', 1.8);
-          await talk('mother', 'Ah— um… please, come up first?', 'あ、あの……まずは、上がって？', 1.8);
-          dozo = true; greeted = greeted || Tm; named = true;
-          record('shortHello', false, 'mother', 'A whole speech in the doorway… and it’s cold out here.', '玄関で長々と……寒いのに。', 'long');
-        } else if (c === 'gOjama') {
-          await talk('player', 'Ojama shimasu.', 'おじゃまします。', 1.2);
-          greeted = greeted || Tm; H.mark(mother, '！', 1.2);
-          if (!dozo) { dozo = true; await talk('mother', 'Oh— yes, dōzo, come up.', 'あ、ええ、どうぞ上がって。', 1.6); }
-        }
-        busy = false; domaVerbs(); continue;
-      }
-      if (tap === 'turn') {
-        busy = true; H.verbs([]);
-        const y0 = player.yaw, y1 = facingBack ? 0 : PI; facingBack = !facingBack; st.facingBack = facingBack;
-        ctx.sfx.play('rustle', 0.4);
-        await ctx.tween(0.45, u => { player.yaw = y0 + (y1 - y0) * u; });
-        if (facingBack) { player.lookAt(null, 0); H.mark(mother, '？', 1.2); } else player.lookAt(mother);
-        busy = false; domaVerbs(); continue;
-      }
+      if (!tap) { nudge = -20; nudged = true; if (V.demo) say('partner', '(…She said come up.)', '（……上がって、だって）', 1.8); else say('mother', '(…Please, come in?)', '（……どうぞ、上がって？）', 1.8); continue; }
+      if (tap === 'talk') { await greet(); continue; }
       if (tap === 'items') {
         busy = true;
         const its = shuffle(['iSocks', 'iHanky', 'iPhone']);
@@ -440,7 +567,7 @@ export async function runGenkan(ctx, api) {
           else {
             ctx.sfx.play('rustle', 0.6); player.lookAt(null, 0);
             await ctx.tween(0.4, u => { player.s.bow = 40 * u; }); await ctx.wait(0.6);
-            sockOn = true; socks(ctx, { partner: false, player: true }); ctx.sfx.play('rustle', 0.5);
+            sockOn = true; sockAt = Tm; socks(ctx, { partner: false, player: true }); ctx.sfx.play('rustle', 0.5);
             await ctx.tween(0.4, u => { player.s.bow = 40 * (1 - u); }); player.lookAt(mother);
             if (V.bare) { mother.s.smile = Math.max(mother.s.smile, 0.4); H.mark(mother, '…♪', 1.2); }
           }
@@ -458,7 +585,7 @@ export async function runGenkan(ctx, api) {
       }
       if (tap === 'give' && bag && bagHeld) {
         busy = true; H.verbs([]);
-        if (facingBack) { const y0 = player.yaw; await ctx.tween(0.4, u => { player.yaw = y0 * (1 - u); }); facingBack = false; }
+        if (yawErr(player.yaw, 0) > 0.2) { const y0 = Math.atan2(Math.sin(player.yaw), Math.cos(player.yaw)); await ctx.tween(0.4, u => { player.yaw = y0 * (1 - u); }); facingBack = false; player.lookAt(mother); }
         player.reach('R', mother.headPos().add(V3(0, -0.5, -0.25)));
         if (giftType === 'ice') await talk('player', 'It’s ice cream — it’s cold, so here, before it melts.', '冷たいものなので、先にお渡しします。', 1.8);
         else await talk('player', 'This is just a little something…', 'つまらないものですが……', 1.6);
@@ -467,7 +594,7 @@ export async function runGenkan(ctx, api) {
         mother.reach('R', p0.clone().add(V3(0, 0.3, 0)));
         await ctx.tween(0.45, u => { bag.position.lerpVectors(p0, p1, u); });
         mother.reach('R', null);
-        if (giftType === 'ice') { record('gift', true, 'mother', 'Ice cream, handed over at the door so it won’t melt. Thoughtful!', 'アイスを玄関で先に渡してくれた。気がきくわね。'); await talk('mother', 'Oh, how kind! Into the freezer it goes.', 'まあ、助かるわ。冷凍庫に入れとくわね。', 1.6); }
+        if (giftType === 'ice') { record('gift', true, 'mother', 'Ice cream, handed over at the door so it won’t melt. Thoughtful!', 'アイスを玄関で先に渡してくれた。気がきくわね。', null, dozo ? 2 : 3); await talk('mother', 'Oh, how kind! Into the freezer it goes.', 'まあ、助かるわ。冷凍庫に入れとくわね。', 1.6); }
         else { H.mark(mother, '！？', 1.2); record('gift', false, 'mother', 'A gift… right here at the door, before we even sat down?', '玄関で、座る前に手土産……？', 'giftEarly'); await reactQ; await talk('mother', 'Oh… thank you. (Already?)', 'あら……ありがとう（もう？）', 1.6); }
         bag.visible = false;
         busy = false; domaVerbs(); continue;
@@ -479,20 +606,21 @@ export async function runGenkan(ctx, api) {
         if (!ep) record('bowDepth', false, 'mother', 'No bow at all… straight in.', 'お辞儀もなしに、すっと……。', 'noBow');
         if (!named) record('shortHello', false, 'mother', 'He came in without even saying his name.', '名前も言わずに上がってきたわ。', 'noName');
         if (!dozo) { record('waitDozo', false, 'mother', 'I hadn’t even said “dōzo” yet…', 'まだ「どうぞ」って言ってないのに……。', 'noDozo'); await reactQ; chk(); say('mother', 'Oh— d-dōzo…', 'あ……ど、どうぞ。', 1.4); }
-        else record('waitDozo', true, 'mother', 'He waited until I said “dōzo”.', '「どうぞ」を待ってくれたわね。');
+        else record('waitDozo', true, 'mother', nudged ? 'He waited for “dōzo”… and then kept waiting.' : 'He waited until I said “dōzo”.', nudged ? '「どうぞ」は待てたけど、そのあと立ったままだったわね。' : '「どうぞ」を待ってくれたわね。', null, nudged ? 1 : dozoAt != null && Tm - dozoAt <= 3.5 ? 3 : 2);
         if (V.bare) {
           if (!sockOn) record('socks', false, 'mother', 'Bare feet… straight onto our floor.', 'はだしのまま、うちの床に……。', 'bare');
-          else record('socks', true, 'mother', 'He brought socks and put them on. Well done.', '靴下を持ってきて、はいたのね。えらいわ。');
+          else record('socks', true, 'mother', 'He brought socks and put them on. Well done.', '靴下を持ってきて、はいたのね。えらいわ。', null, sockAt != null && (dozoAt == null || sockAt < dozoAt) ? 3 : 2);
         }
         if (bag) {
           if (giftType === 'ice' && !gave) { H.mark(mother, '！', 1.0); record('gift', false, 'mother', 'Is that… ice cream in the bag? It’ll melt!', 'その袋……アイス？ とけちゃう！', 'melt'); }
-          else if (giftType === 'sweets' && !gave) record('gift', true, 'mother', 'He kept the gift until we were in the room. Proper.', '手土産は、部屋に通ってから。きちんとしてる。');
+          else if (giftType === 'sweets' && !gave) record('gift', true, 'mother', 'He kept the gift until we were in the room. Proper.', '手土産は、部屋に通ってから。きちんとしてる。', null, 3);
         }
         dozo = true;
         await reactQ; chk();
         await ctx.wait(0.3);
         say('player', 'Ojama shimasu.', 'お邪魔します。', 1.4);
-        const z0 = player.pos.z;
+        const z0 = player.pos.z, dev = yawErr(player.yaw, 0), yN = Math.atan2(Math.sin(player.yaw), Math.cos(player.yaw));
+        player.yaw = yN;
         if (facingBack) {
           await ctx.tween(0.7, u => { player.pos.z = z0 + (0.25 - z0) * u; player.pos.y = G + (0 - G) * Math.min(1, u * 1.4) + Math.sin(u * PI) * 0.05; });
           socks(ctx, { partner: false, player: sockOn });
@@ -501,23 +629,23 @@ export async function runGenkan(ctx, api) {
           aside('(Right in front of Mom: your backside.)', '（お母さんの目の前に、あなたのお尻……）', 2.2);
           record('faceFront', false, 'mother', 'Oh. He came up showing me his backside…', 'あら、お尻を向けて上がるのね……。', 'back');
           await ctx.wait(1.0); await reactQ; chk();
-          await ctx.tween(0.45, u => { player.yaw = PI * (1 - u); }); facingBack = false;
+          await ctx.tween(0.45, u => { player.yaw = yN * (1 - u); }); facingBack = false;
         } else {
-          await ctx.tween(0.7, u => { player.pos.z = z0 + (0.25 - z0) * u; player.pos.y = G + (0 - G) * Math.min(1, u * 1.4) + Math.sin(u * PI) * 0.05; player.s.speed = 0.5; });
+          await ctx.tween(0.7, u => { player.pos.z = z0 + (0.25 - z0) * u; player.pos.y = G + (0 - G) * Math.min(1, u * 1.4) + Math.sin(u * PI) * 0.05; player.s.speed = 0.5; player.yaw = yN * (1 - u); });
           player.s.speed = 0;
           socks(ctx, { partner: false, player: sockOn });
           shoeL.obj.visible = shoeR.obj.visible = true; shoeL.free = shoeR.free = false;
           shoeL.pos.set(-0.2, G, -0.18); shoeL.obj.rotation.set(0, 0.25, 0);
           shoeR.pos.set(-0.05, G, -0.24); shoeR.obj.rotation.set(0, -0.2, 0);
-          record('faceFront', true, 'mother', 'He came up facing me. Nice and natural.', '前を向いて、すっと上がったわね。');
+          record('faceFront', true, 'mother', 'He came up facing me. Nice and natural.', '前を向いて、すっと上がったわね。', null, dev < 0.35 ? 3 : 2);
         }
       }
     }
     await reactQ; chk();
-    stopHook(); mother.s.bow = 0;
+    stopHook(); pip.off(); mother.s.bow = 0;
 
     // ---------- 場面2：上がり口（靴をどうする？） ----------
-    st.phase = 'shoes';
+    st.phase = 'shoes'; heal();
     ctx.shot([0.12, 1.25, -1.32], [-0.02, 0.2, 0.05], { fov: 56, speed: 3 });
     player.lookAt(null, 0); player.turnTo(-0.12, -0.3); player.yaw = PI * 0.92;
     // 美咲さんは、前を向いて上がり、ひざをついて靴を直し、はしに寄せる（見ていれば手本になる）
@@ -546,8 +674,9 @@ export async function runGenkan(ctx, api) {
     await U(() => (sc = H.takeTap())); chk();
     H.verbs([]);
     const judgeShoes = (yaw, x) => {
-      const out = yawErr(yaw, PI) < 0.6, inward = yawErr(yaw, 0) < 0.8, side = Math.abs(x + 0.1) > 0.24;
-      if (out && side) { record('shoes', true, 'mother', 'Toes out, tucked to the side. Raised well, this one.', 'まあ、はしにきちんと。いいお家で育ったのね。'); mother.s.smile = 0.6; return true; }
+      const e = yawErr(yaw, PI), out = e < 0.6, inward = yawErr(yaw, 0) < 0.8, side = Math.abs(x + 0.1) > 0.24;
+      const g = e < 0.15 && Math.abs(x + 0.1) > 0.34 ? 3 : e < 0.35 ? 2 : 1;
+      if (out && side) { record('shoes', true, 'mother', g === 3 ? 'Perfectly straight, right at the edge. Who taught him?' : 'Toes out, tucked to the side. Raised well, this one.', g === 3 ? 'まっすぐ、ぴしっと、はしに。どなたに習ったのかしら。' : 'まあ、はしにきちんと。いいお家で育ったのね。', null, g); mother.s.smile = 0.6; return true; }
       if (out) record('shoes', false, 'mother', 'Right direction… but the middle is where people walk.', '向きはいいけど、真ん中は通り道なのよね。', 'shoesMid');
       else if (inward) record('shoes', false, 'mother', '…He knelt down and left them pointing INTO the house?', '……しゃがんだのに、家のほうを向いたまま？', 'shoesIn');
       else record('shoes', false, 'mother', 'Sideways… interesting.', '横向き……？', 'shoesSide');
@@ -587,12 +716,12 @@ export async function runGenkan(ctx, api) {
       else { record('shoes', false, 'mother', 'Left them as they fell… I’ll fix them later.', '靴はそのまま……あとで直しておきましょ。', 'shoesLeft'); }
       await reactQ; chk(); mother.lookAt(shoeL.obj);
       aside('(Mom glanced at your shoes.)', '（お母さんが、ちらっと靴を見た）', 2.0);
-      await ctx.wait(1.6); mother.lookAt(player);
+      await ctx.wait(1.0); mother.lookAt(player);
     }
     await reactQ; chk(); await pdemo;
 
     // ---------- 場面3：廊下 → 和室（歩く・一歩・スリッパ） ----------
-    st.phase = 'hall';
+    st.phase = 'hall'; heal();
     if (!shoesOk && !(rec.shoes && rec.shoes.ok)) {
       const ex = pSide > 0 ? [-0.6, -0.48] : [0.24, 0.36];
       for (const [s, x] of [[shoeL, ex[0]], [shoeR, ex[1]]]) { s.pos.set(x, G, -0.24); s.obj.rotation.set(0, PI, 0); }
@@ -618,16 +747,16 @@ export async function runGenkan(ctx, api) {
     })() : Promise.resolve();
     father.lookAt(player);
     H.verbs([{ id: 'walk', label: UI.walk, key: ' ', hold: true }, { id: 'step1', label: UI.step1, key: '1' }, { id: 'slip', label: UI.slip, key: '2' }]);
-    let hop = 0, hopFrom = 0, hopTo = 0, stepAcc = 0, idleT = 0, nudged = 0, steppedOn = false, crossed = false;
+    let hop = 0, hopFrom = 0, hopTo = 0, stepAcc = 0, idleT = 0, hallNudge = 0, steppedOn = false, crossed = false, slipOffZ = null, hopClean = false;
     const Z0 = ROOM.z0, ZEND = 2.46;
     await U(dt => {
       if (reacting) { player.s.speed = 0; return false; }
       const tap = H.takeTap();
       if (tap === 'slip' && hop === 0) {
         slipOn = !slipOn; ctx.sfx.play('set', 0.5);
-        if (!slipOn) { K.slipA.position.set(player.pos.x, 0, player.pos.z - 0.05); K.slipA.rotation.set(0, 0, 0); }
+        if (!slipOn) { slipOffZ = player.pos.z; K.slipA.position.set(player.pos.x, 0, player.pos.z - 0.05); K.slipA.rotation.set(0, 0, 0); } else slipOffZ = null;
       }
-      if (tap === 'step1' && hop === 0) { hop = 1; hopFrom = player.pos.z; hopTo = Math.min(ZEND, hopFrom + 0.48); ctx.sfx.play('whoosh', 0.4); }
+      if (tap === 'step1' && hop === 0) { hop = 1; hopFrom = player.pos.z; hopTo = Math.min(ZEND, hopFrom + 0.48); hopClean = Z0 - hopFrom > 0.12 && hopTo - Z0 > 0.12; ctx.sfx.play('whoosh', 0.4); }
       const zPrev = player.pos.z;
       if (hop > 0) {
         hop = Math.max(0, hop - dt / 0.42); const u = 1 - hop;
@@ -647,11 +776,11 @@ export async function runGenkan(ctx, api) {
       }
       if (!crossed && player.pos.z > Z0 + 0.04 && hop === 0) {
         crossed = true;
-        if (!rec.shikii) record('shikii', true, 'father', 'He stepped over the threshold. Hmm, not bad.', '敷居をまたいだな。ふむ。');
+        if (!rec.shikii) record('shikii', true, 'father', hopClean ? 'A clean step right over the threshold. Hmm!' : 'He stepped over the threshold. Hmm, not bad.', hopClean ? '敷居を、すっとまたいだ。ほう。' : '敷居をまたいだな。ふむ。', null, hopClean ? 3 : 2);
         if (slipOn) record('slippers', false, 'father', 'Slippers on the tatami. On MY tatami.', 'スリッパのまま、畳に上がってきおった。', 'slippers');
-        else record('slippers', true, 'father', 'Socks on the tatami. He knows.', 'ちゃんとスリッパをぬいできたな。');
+        else { const near = slipOffZ != null && Z0 - slipOffZ < 0.55; record('slippers', true, 'father', near ? 'Slippers off right at the edge of the room. Neatly done.' : 'Socks on the tatami. He knows.', near ? '部屋の手前で、すっとスリッパをぬいだな。' : 'ちゃんとスリッパをぬいできたな。', null, near ? 3 : 2); }
       }
-      if (idleT > 8 && nudged < 1) { nudged++; if (V.demo) say('partner', '(Come on in.)', '（おいでよ）', 1.6); else say('mother', '(Please, go on in.)', '（どうぞ、奥へ）', 1.6); }
+      if (idleT > 8 && hallNudge < 1) { hallNudge++; if (V.demo) say('partner', '(Come on in.)', '（おいでよ）', 1.6); else say('mother', '(Please, go on in.)', '（どうぞ、奥へ）', 1.6); }
       window.__shosa.gk.z = player.pos.z; window.__shosa.gk.slipOn = slipOn;
       return player.pos.z >= ZEND - 0.03 && hop === 0;
     });
@@ -660,14 +789,14 @@ export async function runGenkan(ctx, api) {
     if (slipOn) { slipOn = false; K.slipA.position.set(player.pos.x, 0, player.pos.z); }
     await ctx.walkTo(player, -0.36, 2.42, 0.45);
     player.turnTo(-0.36, 4.62); player.s.seatedTarget = 1;
-    await Promise.race([pgo, ctx.wait(2.5)]); await mwalk;
+    await Promise.race([pgo, ctx.wait(1.0)]); await Promise.race([mwalk, ctx.wait(1.0)]);
     // ---------- おしまい：お父さん ----------
     st.phase = 'end';
     ctx.shot([-0.62, 1.05, 3.1], [-0.36, 0.86, 4.62], { fov: 40, speed: 3 });
     if (bag && bagHeld) { bagHeld = false; bag.visible = false; aside('(In the room, you handed over the gift.)', '（和室で、手土産を渡した）', 1.8); }
     const r0 = result();
     father.s.smile = r0.miss <= 1 ? 0.6 : 0; father.s.worry = r0.ok <= r0.total / 2 ? 0.6 : 0;
-    await ctx.wait(0.8);
+    await ctx.wait(0.4);
     if (r0.miss === 0) { await bigReact(father, 'joy'); await talk('father', 'Mm. Have a seat.', 'うむ。まあ、座りなさい。', 2.0); }
     else if (r0.miss <= 1) await talk('father', 'Mm. Have a seat.', 'うむ。まあ、座りなさい。', 2.0);
     else if (r0.ok > r0.total / 2) await talk('father', '…Have a seat.', '……まあ、座りなさい。', 2.0);
