@@ -52,6 +52,8 @@ await p.goto(url + (qs ? '?' + qs : ''));
 await until(() => document.getElementById('loading').classList.contains('hide'), null, 60000);
 await W(1200); await shot('title');
 // 叱られた瞬間を撮る（REACT=1）
+if (process.env.REACT === '1') { let tw = '', tk = 0; const tt = async () => { try { const r = await ev(() => window.__shosa.gk?.tip || ''); if (r && r !== tw) { await W(500); await p.screenshot({ path: `${out}/tip-${++tk}.jpg`, quality: 80 }); } tw = r; } catch (_) { return; } setTimeout(tt, 120); }; tt(); }
+if (process.env.SNAP) { let k = 0; const sn = async () => { try { await p.screenshot({ path: `${out}/snap-${String(++k).padStart(3, '0')}.jpg`, quality: 60 }); } catch (_) { return; } setTimeout(sn, +process.env.SNAP); }; setTimeout(sn, 4000); }
 if (process.env.REACT === '1') { let was = '', k = 0; const tick = async () => { try { const r = await ev(() => document.querySelector('#gk .gk-shout b')?.textContent || ''); if (r && r !== was) { await W(650); await p.screenshot({ path: `${out}/react-${++k}.jpg`, quality: 80 }); } was = r; } catch (_) { return; } setTimeout(tick, 110); }; tick(); }
 const startTap = async name => { await until(() => window.__shosa.gk?.waitStart === true, null, 20000); await W(900); if (name) await shot(name); if (phone) await p.mouse.click(422, 260); else await p.keyboard.press(' '); };
 

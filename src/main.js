@@ -305,8 +305,8 @@ function showGenkanEnd(res) {
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('geBonus').innerHTML = `${en ? 'Reactions collected' : 'あつめた反応'} <b>${have}</b> / ${GK_KEYS.length}` + (res.newSeen.length ? `<em>${en ? `NEW +${res.newSeen.length}` : `新しい反応 +${res.newSeen.length}`}</em>` : '');
   let next;
-  if (res.pass && V.free) next = en ? 'On to another “any day”.' : '次の「おまかせの日」へ。';
-  else if (res.pass && V.n >= 5) next = en ? 'Every visit passed! From now on: “any day” — the conditions are drawn at random each time.' : '全部の訪問に合格！ ここからは「おまかせの日」（毎回くじで条件が変わる）。';
+  if (res.pass && V.free) next = en ? 'On to another random day.' : '次の「おまかせの日」へ。';
+  else if (res.pass && V.n >= 5) next = en ? 'Every visit passed! From now on: random days — the conditions are drawn at random each time.' : '全部の訪問に合格！ ここからは「おまかせの日」（毎回くじで条件が変わる）。';
   else if (res.pass) next = en ? `Next: Visit ${V.n + 1} “${PT(GK_VISITS[V.n].name)}”` : `次は 訪問${V.n + 1}「${PT(GK_VISITS[V.n].name)}」`;
   else if (res.sentOff) next = en ? `Out of patience. Same visit, day ${res.day + 1}.` : `がまんが切れた。同じ訪問の ${res.day + 1}日目へ。`;
   else next = en ? `Same visit, day ${res.day + 1}: try again with what you know now.` : `同じ訪問の ${res.day + 1}日目：わかったことで、もう一度。`;
