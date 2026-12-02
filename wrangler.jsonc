@@ -1,0 +1,7 @@
+// Cloudflare に出す設定（npm run deploy:cf）。
+// 公開先: https://shosa-simulator.asobiba-games.workers.dev
+{
+  "name": "shosa-simulator",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./_site" }
+}

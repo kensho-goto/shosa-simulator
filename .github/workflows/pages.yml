@@ -20,9 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ゲームのファイルだけを集める
-        run: |
-          mkdir _site
-          cp -r index.html lab.html robots.txt manifest.webmanifest src vendor assets _site/
+        run: bash tools/build-site.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
