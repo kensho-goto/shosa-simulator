@@ -1,19 +1,20 @@
 // 本体：読み込み → タイトル → 場面を進める → 結果。やり直し・保存・設定。
 import * as THREE from 'three';
 import { createRenderer, loadEnvironment, CameraRig } from './render.js';
-import { toonify, CartoonHead, LOOKS, outlineRenderer, sockify } from './toon.js';
-import { buildHouse, GENKAN } from './env.js';
+import { toonify, CartoonHead, LOOKS, outlineRenderer, sockify, flattenBody } from './toon.js';
+import { buildHouse, GENKAN, setLite } from './env.js';
 import { loadModels, Actor } from './actor.js';
 import { Prop, floorHeight, makeShoe, makeGift, makeBag, makeCup, makeSaucer, makeCloth, makeStain } from './props.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Touch, isTouch } from './touch.js';
-import { Sound } from './audio.js';
+import { Sound, Music } from './audio.js';
+import { Clip } from './clip.js';
 import { Runner, Story, Abort, grade } from './story.js';
 import * as SAVE from './save.js';
 import { SCENE, STEPS, FINDS } from './sceneA.js';
 import { runParty, GAMES, T as PT, setLang, rankOf, VERDICT } from './party.js';
-import { runGenkan, RULES as GK_RULES, VISITS as GK_VISITS, VISIT_FREE as GK_FREE, SHOUT as GK_SHOUT, SHOUT_KEYS as GK_KEYS } from './genkan.js';
+import { runGenkan, RULES as GK_RULES, VISITS as GK_VISITS, VISIT_FREE as GK_FREE, SHOUT as GK_SHOUT, SHOUT_KEYS as GK_KEYS, roadHTML as gkRoad, roadAt, VISIT_DAILY as GK_DAILY, todayKey } from './genkan.js';
 
 const $ = id => document.getElementById(id);
 const data = SAVE.load();
@@ -27,6 +28,7 @@ hud.input = input;
 const touch = new Touch(input, { onPause: () => { if (mode === 'play') togglePause(); } });
 hud.touch = touch;
 const sfx = new Sound();
+sfx.music = new Music(sfx);
 const runner = new Runner();
 const story = new Story(FINDS);
 const NAMES = { father: '父', mother: '母', partner: '美咲', player: 'あなた' };
@@ -38,7 +40,8 @@ let partyOn = false;   // 所作パーティーを遊んでいる
 
 // ---------------- 読み込み ----------------
 async function boot() {
-  await Promise.all([loadModels(null, { hi: data.settings.quality === 'high' }), loadEnvironment(R)]);
+  const toonStyle = data.settings.style !== 'real'; setLite(toonStyle);
+  await Promise.all([loadModels(null, { hi: data.settings.quality === 'high', toon: toonStyle }), loadEnvironment(R)]);
   house = buildHouse(R.scene, R.renderer);
   R.setQuality(data.settings.quality);
   actors = {
@@ -76,10 +79,19 @@ function applyToon() {
   toonCache = toonify(R.scene);
   // 家の中なので、みんな靴下（美咲さんはブーツなので、すねの下まで）
   for (const [k, a] of Object.entries(actors)) sockify(a, { calf: k === 'partner' ? 0.22 : 0 });
+  if (data.settings.flatBody !== '0') for (const [k, a] of Object.entries(actors)) { try { flattenBody(a, LOOKS[k]); } catch (e) { console.warn('flattenBody', e); } }
   for (const p of Object.values(props)) if (p.mats) p.mats = p.mats.map(m => toonCache.get(m) || m);
   const fx = outlineRenderer(r);
   R.ao.enabled = false;
-  R.render = () => fx.render(R.scene, R.camera);
+  // 小窓（横から見た自分など）：R.pip = { cam, x, y, w, h } があれば、本画面のあとに重ねて描く
+  R.render = () => {
+    fx.render(R.scene, R.camera);
+    const P = R.pip; if (!P) return;
+    const sz = r.getSize(new THREE.Vector2());
+    r.setScissorTest(true); r.setScissor(P.x, P.y, P.w, P.h); r.setViewport(P.x, P.y, P.w, P.h);
+    fx.render(R.scene, P.cam);
+    r.setScissorTest(false); r.setViewport(0, 0, sz.x, sz.y);
+  };
   R.toon = true;
   document.body.classList.add('toon');
 }
@@ -246,20 +258,34 @@ async function playParty() {
   if (res) showPartyEnd(res);
 }
 // ---------------- 玄関（試作）：答えを見せず、反応から気づく ----------------
-//  訪問1〜5 → おまかせの日。合格するまで同じ訪問をくり返す（日がふえる）。反応は図鑑に集まる。
-let gkDay = 0, gkLast = null;
-const gkData = () => { const g = data.genkan || (data.genkan = {}); g.days = g.days || 0; g.got = g.got || {}; g.seen = g.seen || {}; g.visit = g.visit || 1; g.cleared = g.cleared || 0; return g; };
-const gkVisit = n => n >= 6 ? GK_FREE : GK_VISITS[Math.max(1, n) - 1];
+//  訪問1〜7 → おまかせの日。合格するまで同じ訪問をくり返す（日がふえる）。反応は図鑑に集まる。
+let gkDay = 0, gkLast = null, gkClip = null;
+// 図鑑の写真（小さな jpeg）。セーブとは別の場所に、この端末だけ
+const GK_THUMB = 'shosa.gkthumb';
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const gkThumbs = () => { try { return JSON.parse(localStorage.getItem(GK_THUMB) || '{}'); } catch (_) { return {}; } };
+const gkSnap = (k, img) => { try { const t = gkThumbs(); if (!t[k]) { t[k] = img; localStorage.setItem(GK_THUMB, JSON.stringify(t)); } } catch (_) { /* いっぱいなら、あきらめる */ } };
+const GK_LAST = GK_VISITS.length + 1;     // おまかせの日の番号
+const gkData = () => {
+  const g = data.genkan || (data.genkan = {}); g.days = g.days || 0; g.got = g.got || {}; g.seen = g.seen || {}; g.visit = g.visit || 1; g.cleared = g.cleared || 0;
+  // 古い番号（訪問1〜5・おまかせ6）を、新しい番号（1〜7・おまかせ8）へ読みかえる
+  if ((g.ver || 0) < 3) { const M = { 1: 1, 2: 4, 3: 5, 4: 6, 5: 7, 6: GK_LAST }; g.visit = M[g.visit] || 1; g.cleared = g.cleared ? (M[g.cleared] || 0) : 0; g.ver = 3; }
+  return g;
+};
+const gkVisit = n => n >= GK_LAST ? GK_FREE : GK_VISITS[Math.max(1, n) - 1];
 async function playGenkan(how) {
   if (curToken) { pending = 'quit'; curToken.alive = false; runner.tick(0); }
   await new Promise(r => setTimeout(r, 30));
   pending = null;
   const g = gkData();
   const urlV = +new URLSearchParams(location.search).get('visit') || 0;
-  if (how === 'next') {
-    if (gkLast && gkLast.pass) { g.visit = Math.min(6, (gkLast.visit.free ? 6 : gkLast.visit.n + 1)); gkDay = 1; }
+  let visit = null;
+  const daily = how === 'daily' || (how === 'next' && gkLast && gkLast.visit.daily);
+  if (daily) { const d = g.daily && g.daily.key === todayKey() ? g.daily : (g.daily = { key: todayKey(), best: null, max: 0, tries: 0 }); gkDay = d.tries + 1; visit = GK_DAILY; }
+  else if (how === 'next') {
+    if (gkLast && gkLast.pass) { g.visit = Math.min(GK_LAST, (gkLast.visit.free ? GK_LAST : gkLast.visit.n + 1)); gkDay = 1; }
     else gkDay += 1;
-  } else { if (urlV) g.visit = Math.min(6, urlV); gkDay = 1; }
+  } else { if (urlV) g.visit = Math.min(GK_LAST, urlV); gkDay = 1; }
   SAVE.save(data);
   mode = 'play'; paused = false; showScreen(null); hud.show(true); partyOn = true; document.body.classList.add('in-party');
   fadeEl().style.opacity = 0; sfx.ensure();
@@ -267,7 +293,8 @@ async function playGenkan(how) {
   const token = { alive: true }; curToken = token;
   const ctx = makeCtx(token, 'genkan'); window.__shosa.ctx = ctx;
   let res = null;
-  try { res = await runGenkan(ctx, { lang: data.settings.lang, day: gkDay, visit: gkVisit(g.visit), seen: g.seen }); }
+  if (!gkClip) { gkClip = new Clip(R.renderer.domElement, sfx); window.__shosa.gkClip = gkClip; } gkClip.reset();
+  try { res = await runGenkan(ctx, { clip: gkClip, onSnap: gkSnap, lang: data.settings.lang, day: gkDay, visit: visit || gkVisit(g.visit), seen: g.seen, cleared: g.cleared }); }
   catch (e) { if (!(e instanceof Abort)) console.error(e); }
   finally { token.alive = false; ctx.cleanup(); partyOn = false; document.body.classList.remove('in-party', 'genkan', 'gk-react', 'gk-wait'); $('gk').hidden = true; }
   if (pending === 'quit') { pending = null; return; }
@@ -281,31 +308,46 @@ function showGenkanEnd(res) {
   for (const [id, r] of Object.entries(res.rec)) if (r.ok) g.got[id] = true;
   g.seen = { ...g.seen, ...res.seen };
   if (res.pass && !V.free) g.cleared = Math.max(g.cleared, V.n);
+  let dailyNew = false;
+  if (V.daily && g.daily) { g.daily.tries += 1; g.daily.max = res.maxScore; if (!res.sentOff && (g.daily.best == null || res.score > g.daily.best)) { g.daily.best = res.score; dailyNew = true; } }
   SAVE.save(data);
   const WHO = { mother: en ? 'Mom' : 'お母さん', father: en ? 'Dad' : 'お父さん' };
-  const vName = V.free ? PT(GK_FREE.name) : (en ? `Visit ${V.n} “${PT(V.name)}”` : `訪問${V.n}「${PT(V.name)}」`);
-  $('geTitle').textContent = en ? `${vName} · Day ${res.day} — what they were really thinking` : `${vName}　${res.day}日目　みんなの心の声`;
+  const vName = V.daily ? `${PT(GK_DAILY.name)} ${todayKey()}` : V.free ? PT(GK_FREE.name) : (en ? `Visit ${V.n} “${PT(V.name)}”` : `訪問${V.n}「${PT(V.name)}」`);
+  const dayWord = V.daily ? (en ? `Try ${res.day}` : `${res.day}回目`) : (en ? `Day ${res.day}` : `${res.day}日目`);
+  $('geTitle').innerHTML = en ? `${esc(vName)} · ${esc(dayWord)} <small>What they were really thinking</small>` : `${esc(vName)}　${esc(dayWord)}　<small>みんなの心の声</small>`;
   const stamp = res.sentOff ? (en ? 'SENT HOME…' : '追い返された……') : res.pass ? (en ? 'PASSED!' : '合格！') : (en ? 'TRY AGAIN' : 'もう一度');
   $('geStamp').textContent = stamp; $('geStamp').className = res.sentOff ? 'off' : res.pass ? 'pass' : 'fail';
-  $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${res.total}</span><small>${en ? 'manners you got right (pass: miss 1 at most)' : 'できた作法（合格は、まちがい1つまで）'}</small>`;
+  $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${res.total}</span><small>${en ? 'manners you got right (pass: miss 1 at most)' : 'できた作法（合格は、まちがい1つまで）'}</small><em>${en ? 'Grace' : '所作点'} <b>${res.score}</b> / ${res.maxScore}${res.best ? `　${en ? 'Beautiful' : '見事'} ×${res.best}` : ''}</em>`;
   const rows = res.rules.map(id => GK_RULES.find(R => R.id === id)).map(R => ({ R, r: res.rec[R.id] })).sort((a, b) => (a.r ? (a.r.ok ? 1 : 0) : 2) - (b.r ? (b.r.ok ? 1 : 0) : 2));
   $('geList').innerHTML = rows.map(({ R, r }) => {
     if (!r) return `<div class="q"><i>？</i><p class="v">${en ? 'Not discovered yet.' : 'まだ気づいていない作法'}</p></div>`;
-    return `<div class="${r.ok ? 'ok' : 'ng'}"><i>${r.ok ? '◎' : '✕'}</i><p class="v"><span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}</p></div>`;
+    const stars = r.ok ? `<s>${'★'.repeat(r.g || 2)}${'☆'.repeat(3 - (r.g || 2))}</s>` : '';
+    return `<div class="${r.ok ? 'ok' : 'ng'}${r.g === 3 ? ' best' : ''}"><i>${r.ok ? '◎' : '✕'}</i><p class="v">${stars}<span>${WHO[r.who] || ''}</span>「${PT(r.voice)}」</p><p class="w"><b>${PT(R.name)}</b>${PT(R.why)}${gkSrc(R, en)}</p></div>`;
   }).join('');
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('geBonus').innerHTML = `${en ? 'Reactions collected' : 'あつめた反応'} <b>${have}</b> / ${GK_KEYS.length}` + (res.newSeen.length ? `<em>${en ? `NEW +${res.newSeen.length}` : `新しい反応 +${res.newSeen.length}`}</em>` : '');
   let next;
-  if (res.pass && V.free) next = en ? 'On to another “any day”.' : '次の「おまかせの日」へ。';
-  else if (res.pass && V.n >= 5) next = en ? 'Every visit passed! From now on: “any day” — the conditions are drawn at random each time.' : '全部の訪問に合格！ ここからは「おまかせの日」（毎回くじで条件が変わる）。';
+  if (V.daily) next = (dailyNew ? (en ? 'New best for today! ' : '今日の自己ベスト更新！ ') : '') + (en ? `Today’s best: ${g.daily.best ?? '—'} / ${g.daily.max} (saved on this device only). A new challenge tomorrow.` : `今日の自己ベスト ${g.daily.best ?? '—'} / ${g.daily.max}（記録は、この端末だけ）。明日は、また別のお題。`);
+  else if (res.pass && V.free) next = en ? 'On to another random day.' : '次の「おまかせの日」へ。';
+  else if (res.pass && V.n >= GK_VISITS.length) next = en ? 'Every visit passed! From now on: random days — the conditions are drawn at random each time.' : '全部の訪問に合格！ ここからは「おまかせの日」（毎回くじで条件が変わる）。';
   else if (res.pass) next = en ? `Next: Visit ${V.n + 1} “${PT(GK_VISITS[V.n].name)}”` : `次は 訪問${V.n + 1}「${PT(GK_VISITS[V.n].name)}」`;
   else if (res.sentOff) next = en ? `Out of patience. Same visit, day ${res.day + 1}.` : `がまんが切れた。同じ訪問の ${res.day + 1}日目へ。`;
   else next = en ? `Same visit, day ${res.day + 1}: try again with what you know now.` : `同じ訪問の ${res.day + 1}日目：わかったことで、もう一度。`;
-  $('geNext').textContent = next;
+  $('geNext').innerHTML = (V.free || V.daily ? '' : gkRoad(roadAt(V), g.cleared >= 8 ? 2 : g.cleared >= 7 ? 1 : 0, en)) + `<span>${next}</span>`;
   const nb = document.querySelector('#genkanEnd [data-act=genkanNext] b');
-  nb.textContent = res.pass ? (en ? 'NEXT VISIT' : '次の訪問へ') : (en ? 'TRY AGAIN' : 'もう一度');
-  window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
+  nb.textContent = V.daily ? (en ? 'TRY AGAIN' : 'もう一度') : res.pass ? (en ? 'NEXT VISIT' : '次の訪問へ') : (en ? 'TRY AGAIN' : 'もう一度');
+  const cb = document.querySelector('#genkanEnd [data-act=gkClip]');
+  if (cb) { cb.hidden = !(gkClip && gkClip.supported); cb.classList.toggle('off', !(gkClip && gkClip.best)); }
+  setTimeout(() => { if (cb && gkClip && gkClip.best) cb.classList.remove('off'); }, 900);   // 最後の反応の動画が仕上がるのを待つ
+  window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, score: res.score, maxScore: res.maxScore, best: res.best, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
   showScreen('genkanEnd');
+}
+// 出典と注意書き（作法は一例。説が分かれるものはそう書く）
+function gkSrc(R, en) {
+  if (!R) return '';
+  const note = R.note ? `<small class="nt">※${PT(R.note)}</small>` : '';
+  const src = R.src ? `<small class="sr">${en ? 'Sources' : '出典'}：${R.src.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(' ／ ')}</small>` : '';
+  return note + src;
 }
 // 反応図鑑：見た反応は、叫びと理由。見ていない反応は「？」
 function renderGkBook() {
@@ -314,11 +356,13 @@ function renderGkBook() {
   const WHO = { mother: en ? 'Mom' : 'お母さん', father: en ? 'Dad' : 'お父さん' };
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('gkBookCount').innerHTML = `<b>${have}</b> / ${GK_KEYS.length}`;
+  const th = gkThumbs();
   $('gkBookList').innerHTML = GK_KEYS.map(k => {
     const S = GK_SHOUT[k], n = g.seen[k] || 0;
-    if (!n) return `<div class="q"><span>${WHO[S.who]}</span><b>？？？</b><p>${en ? 'Not seen yet.' : 'まだ見ていない反応'}</p></div>`;
+    if (!n) return `<div class="q"><i class="ph">？</i><span>${WHO[S.who]}</span><b>？？？</b><p>${en ? 'Not seen yet.' : 'まだ見ていない反応'}</p></div>`;
     const R = S.rule && GK_RULES.find(x => x.id === S.rule);
-    return `<div class="${S.joy ? 'joy' : ''}"><span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}` : PT(S.why)}</p></div>`;
+    const img = th[k] ? `<img src="${th[k]}" alt="" loading="lazy">` : `<i class="ph">${S.joy ? '♪' : '！'}</i>`;   // 写真がまだない時も、同じ大きさの枠
+    return `<div class="${S.joy ? 'joy' : ''}">${img}<span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}${gkSrc(R, en)}` : PT(S.why)}</p></div>`;
   }).join('');
 }
 function showPartyEnd(res) {
@@ -352,6 +396,15 @@ function applyLang() {
   for (const el of document.querySelectorAll('[data-en]')) el.textContent = el.dataset[l] ?? el.dataset.en;
   const n = GAMES.filter(g => data.book[g.id]).length;
   const bc = $('bookCount'); if (bc) bc.textContent = l === 'en' ? `${n} / ${GAMES.length} manners collected` : `作法 ${n} / ${GAMES.length}`;
+  // 今日のお題：訪問3（和室まで）に合格すると遊べる。今日の自己ベストは、この端末だけの記録
+  const g = gkData(), dl = $('gkDailyInfo'), db = document.querySelector('[data-act=gkDaily]');
+  if (dl && db) {
+    const open = g.cleared >= 3, d = g.daily && g.daily.key === todayKey() ? g.daily : null;
+    db.classList.toggle('locked', !open);
+    dl.textContent = !open ? (l === 'en' ? 'Unlocks after you pass Visit 3' : '訪問3に合格すると遊べる')
+      : d && d.best != null ? (l === 'en' ? `Today’s best ${d.best} / ${d.max} · this device only` : `今日の自己ベスト ${d.best} / ${d.max}（この端末だけ）`)
+      : (l === 'en' ? 'Same for everyone today · new one daily' : '今日はみんな同じ条件・毎日かわる');
+  }
 }
 function resetStep(id) { delete story.tech[id]; delete story.care[id]; delete story.done[id]; }
 function retryStep() { if (!curToken) return; pending = 'retry'; paused = false; showScreen(null); curToken.alive = false; runner.tick(0); }
@@ -418,6 +471,8 @@ function setupMenus() {
     if (a === 'party') { goFull(); playParty(); }
     if (a === 'genkan') { goFull(); playGenkan('continue'); }
     if (a === 'genkanNext') { goFull(); playGenkan('next'); }
+    if (a === 'gkClip' && gkClip && gkClip.best) { gkClip.save(gkClip.best, `shosa-${gkClip.best.key}`); }
+    if (a === 'gkDaily') { if (gkData().cleared >= 3) { goFull(); playGenkan('daily'); } }
     if (a === 'gkBook') { backTo = mode === 'result' ? 'genkanEnd' : 'title'; renderGkBook(); showScreen('gkBook'); }
     if (a === 'book') { backTo = mode === 'result' ? 'partyEnd' : 'title'; renderBook(); showScreen('book'); }
     if (a === 'lang') { data.settings.lang = data.settings.lang === 'ja' ? 'en' : 'ja'; SAVE.save(data); for (const el of document.querySelectorAll('[data-set="lang"]')) el.value = data.settings.lang; applyLang(); }

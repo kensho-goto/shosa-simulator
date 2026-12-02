@@ -8,7 +8,17 @@
 <meta name="theme-color" content="#0b0907">
 <meta name="robots" content="noindex">
 <title>SHOSA! — Japanese manners party</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/brand/icon-32.png">
+<link rel="apple-touch-icon" href="assets/brand/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="description" content="Meet your partner’s parents in Japan. No hints — read the family’s reactions and learn Japanese home manners. / 恋人の親に、ごあいさつ。答えは出ない。家族の反応で作法に気づく。">
+<!-- 共有したときの絵（公開先の住所が決まったら、絶対の住所に書きかえる。docs/platform.md） -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="SHOSA! — OJAMA SHIMASU!">
+<meta property="og:description" content="Meet your partner’s parents in Japan. No hints. Read the family. / 恋人の親に、ごあいさつ。答えは出ない。家族の反応で気づく。">
+<meta property="og:image" content="assets/brand/og-en.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
 <link rel="stylesheet" href="src/style.css">
@@ -54,10 +64,12 @@
   <div class="gk-day"></div>
   <div class="gk-gaman"></div>
   <div class="gk-marks"></div>
+  <div class="gk-pip" hidden><b data-en="from the side" data-ja="横から">from the side</b></div>
   <div class="gk-verbs"></div>
   <div class="gk-banner"></div>
   <div class="gk-shout"></div>
   <div class="gk-new"></div>
+  <div class="gk-tip"></div>
   <div class="gk-start" hidden></div>
 </div>
 
@@ -90,7 +102,8 @@
     <p class="tag" data-en="Meet your partner’s parents in Japan. Don’t embarrass yourself." data-ja="恋人の親に、ごあいさつ。恥をかかずに帰れるか。">Meet your partner’s parents in Japan. Don’t embarrass yourself.</p>
   </div>
   <nav>
-    <button data-act="genkan" class="new"><b data-en="THE GENKAN" data-ja="玄関">THE GENKAN</b><span data-en="No hints. Read the family. 5 visits, each a little different." data-ja="答えは出ない。家族の反応から気づく。訪問は5つ、毎回すこしちがう">No hints. Read the family. 5 visits, each a little different.</span></button>
+    <button data-act="genkan" class="new"><b data-en="THE GENKAN" data-ja="玄関">THE GENKAN</b><span data-en="No hints. Read the family. 8 visits, from the door to the tatami room." data-ja="答えは出ない。反応から気づく。玄関から和室まで、訪問は8つ">No hints. Read the family. 8 visits, from the door to the tatami room.</span></button>
+    <button data-act="gkDaily"><b data-en="TODAY’S CHALLENGE" data-ja="今日のお題">TODAY’S CHALLENGE</b><span id="gkDailyInfo"></span></button>
     <button data-act="gkBook"><b data-en="REACTION BOOK" data-ja="反応図鑑">REACTION BOOK</b><span data-en="The reactions you’ve collected at the genkan" data-ja="玄関であつめた反応">The reactions you’ve collected at the genkan</span></button>
     <button data-act="party"><b data-en="PLAY" data-ja="あそぶ">PLAY</b><span data-en="12 manners · 4 chances · learn why" data-ja="作法12こ・チャンス4回・理由がわかる">12 manners · 4 chances · learn why</span></button>
     <button data-act="book"><b data-en="MANNER BOOK" data-ja="作法ノート">MANNER BOOK</b><span id="bookCount"></span></button>
@@ -132,9 +145,11 @@
   <p id="geNext"></p>
   <nav>
     <button data-act="genkanNext"><b>TRY AGAIN</b></button>
+    <button data-act="gkClip" hidden><b data-en="SAVE THE CLIP" data-ja="反応を動画で保存">SAVE THE CLIP</b></button>
     <button data-act="gkBook"><b data-en="REACTION BOOK" data-ja="反応図鑑">REACTION BOOK</b></button>
     <button data-act="quit"><b data-en="TITLE" data-ja="タイトルへ">TITLE</b></button>
   </nav>
+  <p class="gk-disc" data-en="These manners are common examples — every family and region does things a little differently. The family’s lines are fiction for the game." data-ja="作法は、よく言われる一例です。家や地域で少しずつ違います。家族の台詞は、ゲームのための作り話です。">These manners are common examples — every family and region does things a little differently. The family’s lines are fiction for the game.</p>
 </section>
 
 <!-- 玄関の反応図鑑 -->
