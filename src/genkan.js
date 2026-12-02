@@ -218,6 +218,13 @@ function makeBags(ctx) {
 function gkHud(ctx) {
   const root = document.getElementById('gk');
   const q = s => root.querySelector(s);
+  // キーも、押した瞬間に覚えておく（動きの途中で押しても、あとで受け取る）
+  const onKey = e => {
+    if (root.hidden || e.repeat || document.body.classList.contains('gk-react') || document.body.classList.contains('gk-wait')) return;
+    const k = e.key === ' ' ? ' ' : (e.key || '').toLowerCase(), v = H.list.find(x => !x.hold && x.key === k);
+    if (v) H.tapped = v.id;
+  };
+  addEventListener('keydown', onKey); ctx.onAbort(() => removeEventListener('keydown', onKey));
   const H = {
     held: new Set(), tapped: null, list: [],
     show(on) { root.hidden = !on; document.body.classList.toggle('genkan', on); },
@@ -244,7 +251,9 @@ function gkHud(ctx) {
     },
     // できること（ボタン）。hold は押している間。key はキーボード
     verbs(list) {
-      const box = q('.gk-verbs'); box.innerHTML = ''; H.held.clear(); H.tapped = null; H.list = list || [];
+      // 少し前に押したボタンが、新しい一覧にもあれば残す（話し終わりの短い間に押しても、なくさない）
+      const keep = H.tapped && (list || []).some(v => v.id === H.tapped && !v.hold) ? H.tapped : null;
+      const box = q('.gk-verbs'); box.innerHTML = ''; H.held.clear(); H.tapped = keep; H.list = list || [];
       window.__shosa.gk && (window.__shosa.gk.verbs = H.list.map(v => v.id));
       for (const v of H.list) {
         const b = document.createElement('button'); b.className = 'vb' + (v.hold ? ' hold' : '');
@@ -262,6 +271,7 @@ function gkHud(ctx) {
       let id = H.tapped; H.tapped = null;
       if (document.body.classList.contains('gk-react')) return null;
       if (!id) for (const v of H.list) if (!v.hold && ctx.input.hit(v.key)) { id = v.id; break; }
+      if (id) for (const v of H.list) if (!v.hold) ctx.input.pressed.delete(v.key);   // 同じ1回の押しを、2回に数えない
       return id;
     },
     // 頭の上の記号（マンガの記号）：! ? … ♪ 💦
@@ -351,7 +361,7 @@ function pipView(ctx) {
       cam.position.copy(mid).addScaledVector(side, -2.6).add(V3(0, 1.0, 0));
       cam.lookAt(mid.x, mid.y + 0.85, mid.z);
       const w = Math.round(Math.min(280, innerWidth * 0.26)), h = Math.round(w / 1.4);
-      const x = innerWidth - w - 18, yTop = Math.round(innerHeight * 0.16);
+      const gm = document.querySelector('#gk .gk-gaman'), x = innerWidth - w - 18, yTop = Math.round(Math.max(innerHeight * 0.16, gm ? gm.getBoundingClientRect().bottom + 8 : 0));   // がまんの下に出す（重ねない）
       cam.aspect = w / h; cam.updateProjectionMatrix();
       R.pip = { cam, x, y: innerHeight - yTop - h, w, h };
       if (frame) { frame.hidden = false; Object.assign(frame.style, { left: x + 'px', top: yTop + 'px', width: w + 'px', height: h + 'px', opacity: Math.min(1, on * 2) }); }
@@ -410,6 +420,9 @@ export async function runGenkan(ctx, api) {
     if (sentOff) return;
     gaman = Math.max(0, gaman - 1); st.gaman = gaman; H.gaman(gaman, true); if (ctx.sfx.music) ctx.sfx.music.setMode(gaman <= 2 ? 'tense' : 'calm');
     if (gaman === 0) { sentOff = true; st.sentOff = true; react('father', 'kaere', false, true); }
+    // はじめて減った時だけ、何が起きたかを言う（右上の♨が何か、ここで覚える）
+    else { let tip = false; try { tip = !localStorage.getItem('shosa.gkGamanTip'); if (tip) localStorage.setItem('shosa.gkGamanTip', '1'); } catch (_) { /* */ }
+      if (tip) reactQ.then(() => { if (!sentOff) aside(`(Patience −1 — top right. Lose all ${GAMAN} and you’re sent home. A new scene gives one back.)`, `（右上の「がまん」が1つ減った。${GAMAN}つ切れると追い返される。場面が変わると1つ戻る）`, 3.2); }); }
   };
   // 場面が変わると、がまんが1つ戻る（はじめての人も、先の作法まで見られるように）
   const heal = () => {
@@ -603,7 +616,7 @@ export async function runGenkan(ctx, api) {
   ctx.place(partner, 0.4, G, -0.66, 0, 0);
   ctx.place(mother, -0.28, 0, 0.45, PI, 0);
   ctx.place(father, -0.36, CY, 4.62, PI, 1);
-  ctx.shot([-0.8, 1.62, -1.45], [-0.18, 1.08, 0.4], { fov: 50, cut: true });
+  ctx.shot([-0.8, 1.62, -1.45], [-0.18, 0.9, 0.4], { fov: 50, cut: true });   // 手にさげた手土産まで入るように、少し下を見る
   }
   partner.root.visible = !!V.demo;
   ctx.onAbort(() => { partner.root.visible = true; });
@@ -612,9 +625,9 @@ export async function runGenkan(ctx, api) {
   let bagHeld = !!bag;
   const stopBag = ctx.every(() => { if (!bag || !bagHeld) return; const h = player.handPos('R'); bag.position.set(h.x, h.y - 0.3, h.z); bag.rotation.set(0, player.yaw + PI / 2, 0); bag.visible = true; });
   ctx.onAbort(() => { if (bag) bag.visible = false; });
-  H.goal(T(V.goal || UI.goal) + (giftType ? '　' + T(J(giftType === 'ice' ? '(Carrying: ice cream)' : '(Carrying: yōkan)', giftType === 'ice' ? '（持ち物：アイスの手土産）' : '（持ち物：ようかんの手土産）')) : '')); H.day(T(UI.day(V, day)));
+  H.goal(T(V.goal || UI.goal)); H.day(T(UI.day(V, day)));   // 手土産は、手にさげた袋そのもので見せる（字で書かない）
   const notes = [V.note && T(V.note), giftType && T(UI.giftNote(giftType)), (V.free || V.n === 7) && V.bare && T(NOTE_BARE), (V.free || V.n === 7) && !V.demo && T(NOTE_ALONE)].filter(Boolean);
-  await H.start(ctx, T(V.daily ? VISIT_DAILY.name : V.free ? VISIT_FREE.name : UI.visit(V)), V.daily ? `${todayKey()}　${T(J(`Try ${day}`, `${day}回目`))}` : `${V.free ? '' : T(V.name) + '　'}${T(UI.dayOnly(day))}`, T(V.goal || UI.goal), notes.join(' ／ '), T(UI.start), T(UI.startHint), roadHTML(roadAt(V), (api.cleared || 0) >= 8 ? 2 : (api.cleared || 0) >= 7 ? 1 : 0, L !== 'ja') + (day === 1 && (V.n === 1 || V.room) ? castHTML(L !== 'ja') : ''));
+  await H.start(ctx, T(V.daily ? VISIT_DAILY.name : V.free ? VISIT_FREE.name : UI.visit(V)), V.daily ? `${todayKey()}　${T(J(`Try ${day}`, `${day}回目`))}` : `${V.free ? '' : T(V.name) + '　'}${T(UI.dayOnly(day))}`, T(V.goal || UI.goal), notes.join(' ／ '), T(UI.start), T(UI.startHint), `<p class="pr">${esc(T(V.room || V.upto ? J(`${RIDS.length} manners today. Pass: miss 1 at most.`, `今日の作法は${RIDS.length}つ。合格は、まちがい1つまで`) : J(`Pass: miss 1 at most · lose all ${GAMAN} patience marks and you’re sent home`, `合格は、まちがい1つまで ／ がまん♨が${GAMAN}つ切れると、追い返される`)))}</p>` + roadHTML(roadAt(V), (api.cleared || 0) >= 8 ? 2 : (api.cleared || 0) >= 7 ? 1 : 0, L !== 'ja') + (day === 1 && (V.n === 1 || V.room) ? castHTML(L !== 'ja') : ''));
   const music = ctx.sfx.music; if (music) { music.setMode('calm'); music.start(); ctx.onAbort(() => music.stop(0.3)); }
   if (day > 1) aside(UI.loop.en, UI.loop.ja, 2.0);
   if (!V.room) {
@@ -1056,7 +1069,11 @@ export async function runGenkan(ctx, api) {
       // ひざをついて、靴を回して、左右に動かして、置く（向き・場所の目安は出さない）
       st.phase = 'fixShoes';
       player.yaw = PI; player.s.seatedTarget = 1;
-      ctx.shot([-0.05, 0.95, -1.12], [-0.12, G + 0.05, -0.2], { fov: 54, speed: 3 });
+      // 手土産は、いったん横に置く（靴を直す手と顔が、袋で隠れないように）
+      const bagWas = bagHeld; if (bag && bagHeld) { bagHeld = false; bag.visible = true; bag.position.set(player.pos.x - 0.3, 0, player.pos.z + 0.08); bag.rotation.set(0, PI / 2, 0); }
+      ctx.onAbort(() => { bagHeld = bagWas; });
+      // 顔・手・靴が1枚に入るように、少し引いて上を向く
+      ctx.shot([-0.05, 1.12, -1.5], [-0.1, 0.34, -0.06], { fov: 56, speed: 3 });
       const c = V3((shoeL.pos.x + shoeR.pos.x) / 2, G, -0.22);
       let yaw = (shoeL.obj.rotation.y + shoeR.obj.rotation.y) / 2;
       const setPair = () => { for (const [s, dx] of [[shoeL, -0.06], [shoeR, 0.06]]) { s.pos.set(c.x + Math.cos(yaw) * dx, G, c.z - Math.sin(yaw) * dx); s.obj.rotation.set(0, yaw, 0); } };
@@ -1079,7 +1096,7 @@ export async function runGenkan(ctx, api) {
       H.verbs([]);
       ctx.sfx.play('set', 0.6); stopReach(); player.reach('R', null);
       shoesOk = judgeShoes(yaw, c.x);
-      await ctx.wait(0.4); player.s.seatedTarget = 0;
+      await ctx.wait(0.4); player.s.seatedTarget = 0; bagHeld = bagWas;
       if (!shoesOk) { await reactQ; chk(); await momFixShoes(Math.abs(c.x + 0.1) <= 0.24); } else await ctx.wait(0.4);
     } else {
       const yaw = shoeL.obj.rotation.y, x = (shoeL.pos.x + shoeR.pos.x) / 2;

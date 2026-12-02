@@ -228,17 +228,18 @@ export function flattenBody(actor, look, tries = 0) {
   const blur = c.getImageData(0, 0, S, S);
   c.drawImage(img, 0, 0, S, S); const orig = c.getImageData(0, 0, S, S);
   // 手（と、出ていれば脚）の肌の色を拾う
-  const samples = [], legS = [];
+  const samples = [], legS = [], cloth = [];
   for (const o of meshes) {
     const g = o.geometry, uv = g.getAttribute('uv'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
     if (!uv || !si) continue;
     const hand = o.skeleton.bones.map(b => /_(Hand|Finger\d*)$/.test(b.name)), calf = o.skeleton.bones.map(b => /_Calf$/.test(b.name));
     for (let i = 0; i < uv.count; i += 3) {
       let w = 0, wc = 0; for (let k = 0; k < 4; k++) { if (hand[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (calf[si.getComponent(i, k)]) wc += sw.getComponent(i, k); }
-      if (w < 0.7 && wc < 0.8) continue;
       let u = uv.getX(i) % 1, v = uv.getY(i) % 1; if (u < 0) u += 1; if (v < 0) v += 1;
       const x = Math.min(S - 1, Math.floor(u * S)), y = Math.min(S - 1, Math.floor((mat.map.flipY ? 1 - v : v) * S));
-      const j = (y * S + x) * 4; (w >= 0.7 ? samples : legS).push([blur.data[j], blur.data[j + 1], blur.data[j + 2]]);
+      const j = (y * S + x) * 4, col = [blur.data[j], blur.data[j + 1], blur.data[j + 2]];
+      if (w < 0.7 && wc < 0.8) { cloth.push(col); continue; }   // 服（体に実際に貼られている所の色）
+      (w >= 0.7 ? samples : legS).push(col);
     }
   }
   const med = (L, k) => { const a = L.map(s => s[k]).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
@@ -262,6 +263,18 @@ export function flattenBody(actor, look, tries = 0) {
   for (let a = 0; a < pal.length; a++) for (let bq = a + 1; bq < pal.length; bq++) {
     const A = pal[a], B = pal[bq];
     if (A && B && Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]) + Math.abs(A[2] - B[2]) < 80) { pal[a] = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2]; pal.splice(bq, 1); bq = a; }
+  }
+  // 服のいちばん多い色より暗い「しわの影」は、その色にまとめる（濃い色のスーツの背中に黒いしみが出ないように）。
+  //  服そのものが黒い人（いちばん多い色が暗い）は、何もしない
+  {
+    const cnt = pal.map(() => 0);
+    for (const q of cloth) if (!isSkin(q[0], q[1], q[2], ref, 85)) cnt[near(q[0], q[1], q[2])]++;
+    const dom = cnt.indexOf(Math.max(...cnt)), D = pal[dom], lum = P => 0.3 * P[0] + 0.59 * P[1] + 0.11 * P[2];
+    if (D && lum(D) > 38) for (let k = 0; k < pal.length; k++) {
+      const P = pal[k]; if (k === dom || isSkin(P[0], P[1], P[2], ref, 85)) continue;
+      const chroma = Math.max(...P) - Math.min(...P);
+      if (lum(P) < lum(D) && chroma < 45 && Math.abs(P[0] - D[0]) + Math.abs(P[1] - D[1]) + Math.abs(P[2] - D[2]) < 190) pal[k] = D.slice();
+    }
   }
   for (let j = 0; j < d.length; j += 4) {
     const r = b[j], g = b[j + 1], bl = b[j + 2];   // 肌もぼかした色で見分ける（まだらにしない）
