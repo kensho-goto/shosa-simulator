@@ -476,8 +476,13 @@ export async function runGenkan(ctx, api) {
     ctx.sfx.play(joy ? 'kira' : 'ban', 1); if (!joy) setTimeout(() => ctx.sfx.play('boing', 0.7), 120);
     actor.gesture(joy ? 'nod' : 'shake', 1.3); actor.s.worry = 0; actor.s.anger = joy ? 0 : 1; actor.s.smile = joy ? 1 : 0; const tk0 = ctx.talking; ctx.talking = actor.name;
     shoutEl.className = 'gk-shout' + (joy ? ' joy' : ''); void shoutEl.offsetWidth;
-    shoutEl.innerHTML = `<b>${esc(T(text))}</b>`; shoutEl.className = 'gk-shout show' + (joy ? ' joy' : '') + (key === 'kaere' ? ' big' : '');
+    shoutEl.innerHTML = `<b>${esc(T(text))}</b>`;
+    { const tx = T(text), w = L === 'ja' ? [...tx].length : tx.length * 0.62; shoutEl.firstChild.style.fontSize = `min(124px, 9vw, ${Math.max(4, Math.floor(84 / Math.max(1, w)))}vw)`; }   // 長い叫びも1行に shoutEl.className = 'gk-shout show' + (joy ? ' joy' : '') + (key === 'kaere' ? ' big' : '');
     if (first && newEl) { newEl.textContent = T(UI.newShout); newEl.className = 'gk-new'; void newEl.offsetWidth; newEl.className = 'gk-new show'; }
+    // 切り抜き動画（見せたい順：追い返し＞ほめ＞ごっつん＞はじめて見た反応＞その他）と、図鑑の写真
+    const clip = api.clip, rank = key === 'kaere' ? 5 : joy ? 4 : key === 'bonk' ? 3 : first ? 2 : 1;
+    if (clip && !short) clip.start(key, T(text), joy, rank);
+    let snapped = !(api.onSnap && clip && first);
     const puffs = joy ? [] : steamPool(ctx);
     puffs.forEach((p, i) => { p.visible = true; p.userData.t = -i * 0.12; p.material.opacity = 0; });
     // 反応ごとの体の動き（指さす・のけぞる・地団駄・頭をかかえる・眼鏡がずれる・どん）
@@ -504,8 +509,10 @@ export async function runGenkan(ctx, api) {
       if (anim === 'shiver') actor.s.wobble = env;
       if (anim === 'glasses' && cg && cg.glasses) cg.glasses.forEach((m, k) => { m.position.y = cg.glassesY[k] - 0.034 * env; });
       if (anim === 'joy') actor.pos.y = y0a + Math.max(0, Math.sin(t * 9)) * 0.03 * env;
+      if (!snapped && t > 0.6) { snapped = true; const img = clip.snap(T(text), joy); if (img) api.onSnap(key, img); }
       return t >= DUR;
     });
+    if (clip) clip.stop();
     Gh.scale.copy(s0); skin.color.copy(c0); puffs.forEach(p => { p.visible = false; });
     actor.pos.y = y0a; actor.s.lean = 0; actor.s.wobble = 0; actor.reach('L', null); actor.reach('R', null);
     if (cg && cg.glasses) cg.glasses.forEach((m, k) => { m.position.y = cg.glassesY[k]; });

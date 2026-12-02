@@ -54,17 +54,19 @@ function skin(mat, amount) {
   mat.customProgramCacheKey = () => 'skin' + amount;
   return mat;
 }
-export async function loadModels(onProgress, { hi = true } = {}) {
+export async function loadModels(onProgress, { hi = true, toon = false } = {}) {
+  // アニメ風では、写実の頭・髪は隠し、体の模様は平らな色にする → 体の模様の絵だけ読む（凹凸・つや・頭・髪の絵は読まない）
   let done = 0; const names = Object.keys(PEOPLE);
   await Promise.all(names.map(async n => {
     const { code } = PEOPLE[n]; const dir = `assets/people/${n}/`;
     const gltf = await loader.loadAsync(dir + n + '.glb');
-    const op = tex(dir + code + (hi ? '_opacity_2k.png' : '_opacity_color.png'), true);
+    const T = (f, srgb) => toon ? null : tex(dir + code + f, srgb);
+    const op = T(hi ? '_opacity_2k.png' : '_opacity_color.png', true);
     const mats = {
-      body: skin(new THREE.MeshStandardMaterial({ name: 'body', map: tex(dir + code + '_body.jpg', true), normalMap: tex(dir + code + '_body_normal.jpg'), roughnessMap: tex(dir + code + '_body_rough.jpg'), roughness: 1 }), 0.6),
+      body: skin(new THREE.MeshStandardMaterial({ name: 'body', map: tex(dir + code + '_body.jpg', true), normalMap: T('_body_normal.jpg'), roughnessMap: T('_body_rough.jpg'), roughness: 1 }), 0.6),
       head: skin(new THREE.MeshPhysicalMaterial({
-        name: 'head', map: tex(dir + code + (hi ? '_head_color_2k.jpg' : '_head_color.jpg'), true), normalMap: tex(dir + code + (hi ? '_head_normal_2k.jpg' : '_head_normal.jpg')),
-        roughnessMap: tex(dir + code + '_head_rough.jpg'), roughness: 1, specularIntensity: 0.55,
+        name: 'head', map: T(hi ? '_head_color_2k.jpg' : '_head_color.jpg', true), normalMap: T(hi ? '_head_normal_2k.jpg' : '_head_normal.jpg'),
+        roughnessMap: T('_head_rough.jpg'), roughness: 1, specularIntensity: 0.55,
         sheen: 0.35, sheenRoughness: 0.75, sheenColor: new THREE.Color('#ffd9c9'),
       }), 1),
       // 髪：1回目は芯だけ（くっきり・奥行きあり）、2回目はふちだけ半透明で重ねる

@@ -47,6 +47,7 @@ const gk = () => ev(() => { const g = window.__shosa.gk || {}; return { visit: g
 await p.addInitScript(([l, daily]) => { const k = 'shosa.v1'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.settings = { ...(d.settings || {}), lang: l }; if (daily && !d.genkan) d.genkan = { cleared: 3, visit: 4, ver: 3 }; localStorage.setItem(k, JSON.stringify(d)); }, [lang, process.env.DAILY === '1']);
 // 公開ページの合言葉の画面を通る（合言葉そのものではなく、ページに書かれている目印の値を入れる）
 await p.addInitScript(() => { try { localStorage.setItem('shosa.member', 'c6ba94d4d25addaa53479c5f0b3044386e5ac9da7214fea34476dcbb27d9f3f5'); } catch (e) {} });
+if (process.env.HIDEHUD === '1') await p.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#gk .gk-day,#gk .gk-gaman,#gk .gk-new,#gk .gk-goal,#gk .gk-verbs,#gk .gk-tip,#gk .gk-pip,#pauseBtn{visibility:hidden!important}'; document.head.appendChild(st); }); });
 const qs = [phone && 'touch=1', VISIT && `visit=${VISIT}`].filter(Boolean).join('&');
 await p.goto(url + (qs ? '?' + qs : ''));
 await until(() => document.getElementById('loading').classList.contains('hide'), null, 60000);
@@ -145,6 +146,9 @@ for (let round = 0; round < (CHAIN ? 12 : 1); round++) {
 // 反応図鑑を開いて撮る
 await p.click('#genkanEnd [data-act=gkBook]'); await W(700); await shot('book');
 const fps = await ev(() => Math.round(window.__shosa.fps));
+await W(1200); const clipInfo = await ev(() => { const c = window.__shosa.gkClip; return c ? { supported: c.supported, type: c.type, n: c.list.length, best: c.best && c.best.key, kb: c.best && Math.round(c.best.blob.size / 1024) } : null; }); console.log('clip:', JSON.stringify(clipInfo));
+if (clipInfo && clipInfo.best) { const b64 = await ev(async () => { const b = window.__shosa.gkClip.best.blob; const buf = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768)); return btoa(s); }); fs.writeFileSync(`${out}/clip.${clipInfo.type.includes('mp4') ? 'mp4' : 'webm'}`, Buffer.from(b64, 'base64')); }
+const thumbs = await ev(() => Object.keys(JSON.parse(localStorage.getItem('shosa.gkthumb') || '{}'))); console.log('thumbs:', thumbs.join(','));
 console.log(JSON.stringify({ skill, lang, phone, fps, log }, null, 1));
 console.log('errors:', errs.filter(e => !/PropertyBinding/.test(e)).slice(0, 10));
 await b.close();

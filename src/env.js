@@ -20,12 +20,16 @@ function tex(path, rep, srgb, rot = 0) {
   return t;
 }
 // 写真の質感（Poly Haven CC0）
+// アニメ風（ふだんの見た目）では、凹凸・つやの絵は使わない。土壁・布・石は模様も使わない → 読みこまない（軽くする）
+let LITE = false;
+export const setLite = v => { LITE = !!v; };
 export function pbr(name, { rep = [1, 1], tint, rot = 0, rough = 1, normal = 1, metal = 0 } = {}) {
   const b = `assets/tex/${name}`;
+  const flat = LITE && /plaster|linen|slate/.test(name);
   const m = new THREE.MeshStandardMaterial({
-    map: tex(`${b}_diff.jpg`, rep, true, rot),
-    normalMap: tex(`${b}_nor.jpg`, rep, false, rot),
-    roughnessMap: tex(`${b}_rough.jpg`, rep, false, rot),
+    map: flat ? null : tex(`${b}_diff.jpg`, rep, true, rot),
+    normalMap: LITE ? null : tex(`${b}_nor.jpg`, rep, false, rot),
+    roughnessMap: LITE ? null : tex(`${b}_rough.jpg`, rep, false, rot),
     roughness: rough, metalness: metal,
   });
   m.normalScale.set(normal, normal);

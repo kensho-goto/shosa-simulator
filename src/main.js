@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { createRenderer, loadEnvironment, CameraRig } from './render.js';
 import { toonify, CartoonHead, LOOKS, outlineRenderer, sockify, flattenBody } from './toon.js';
-import { buildHouse, GENKAN } from './env.js';
+import { buildHouse, GENKAN, setLite } from './env.js';
 import { loadModels, Actor } from './actor.js';
 import { Prop, floorHeight, makeShoe, makeGift, makeBag, makeCup, makeSaucer, makeCloth, makeStain } from './props.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Touch, isTouch } from './touch.js';
 import { Sound, Music } from './audio.js';
+import { Clip } from './clip.js';
 import { Runner, Story, Abort, grade } from './story.js';
 import * as SAVE from './save.js';
 import { SCENE, STEPS, FINDS } from './sceneA.js';
@@ -39,7 +40,8 @@ let partyOn = false;   // 所作パーティーを遊んでいる
 
 // ---------------- 読み込み ----------------
 async function boot() {
-  await Promise.all([loadModels(null, { hi: data.settings.quality === 'high' }), loadEnvironment(R)]);
+  const toonStyle = data.settings.style !== 'real'; setLite(toonStyle);
+  await Promise.all([loadModels(null, { hi: data.settings.quality === 'high', toon: toonStyle }), loadEnvironment(R)]);
   house = buildHouse(R.scene, R.renderer);
   R.setQuality(data.settings.quality);
   actors = {
@@ -257,7 +259,11 @@ async function playParty() {
 }
 // ---------------- 玄関（試作）：答えを見せず、反応から気づく ----------------
 //  訪問1〜7 → おまかせの日。合格するまで同じ訪問をくり返す（日がふえる）。反応は図鑑に集まる。
-let gkDay = 0, gkLast = null;
+let gkDay = 0, gkLast = null, gkClip = null;
+// 図鑑の写真（小さな jpeg）。セーブとは別の場所に、この端末だけ
+const GK_THUMB = 'shosa.gkthumb';
+const gkThumbs = () => { try { return JSON.parse(localStorage.getItem(GK_THUMB) || '{}'); } catch (_) { return {}; } };
+const gkSnap = (k, img) => { try { const t = gkThumbs(); if (!t[k]) { t[k] = img; localStorage.setItem(GK_THUMB, JSON.stringify(t)); } } catch (_) { /* いっぱいなら、あきらめる */ } };
 const GK_LAST = GK_VISITS.length + 1;     // おまかせの日の番号
 const gkData = () => {
   const g = data.genkan || (data.genkan = {}); g.days = g.days || 0; g.got = g.got || {}; g.seen = g.seen || {}; g.visit = g.visit || 1; g.cleared = g.cleared || 0;
@@ -286,7 +292,8 @@ async function playGenkan(how) {
   const token = { alive: true }; curToken = token;
   const ctx = makeCtx(token, 'genkan'); window.__shosa.ctx = ctx;
   let res = null;
-  try { res = await runGenkan(ctx, { lang: data.settings.lang, day: gkDay, visit: visit || gkVisit(g.visit), seen: g.seen, cleared: g.cleared }); }
+  if (!gkClip) { gkClip = new Clip(R.renderer.domElement, sfx); window.__shosa.gkClip = gkClip; } gkClip.reset();
+  try { res = await runGenkan(ctx, { clip: gkClip, onSnap: gkSnap, lang: data.settings.lang, day: gkDay, visit: visit || gkVisit(g.visit), seen: g.seen, cleared: g.cleared }); }
   catch (e) { if (!(e instanceof Abort)) console.error(e); }
   finally { token.alive = false; ctx.cleanup(); partyOn = false; document.body.classList.remove('in-party', 'genkan', 'gk-react', 'gk-wait'); $('gk').hidden = true; }
   if (pending === 'quit') { pending = null; return; }
@@ -328,6 +335,9 @@ function showGenkanEnd(res) {
   $('geNext').innerHTML = (V.free || V.daily ? '' : gkRoad(roadAt(V), g.cleared >= 8 ? 2 : g.cleared >= 7 ? 1 : 0, en)) + `<span>${next}</span>`;
   const nb = document.querySelector('#genkanEnd [data-act=genkanNext] b');
   nb.textContent = V.daily ? (en ? 'TRY AGAIN' : 'もう一度') : res.pass ? (en ? 'NEXT VISIT' : '次の訪問へ') : (en ? 'TRY AGAIN' : 'もう一度');
+  const cb = document.querySelector('#genkanEnd [data-act=gkClip]');
+  if (cb) { cb.hidden = !(gkClip && gkClip.supported); cb.classList.toggle('off', !(gkClip && gkClip.best)); }
+  setTimeout(() => { if (cb && gkClip && gkClip.best) cb.classList.remove('off'); }, 900);   // 最後の反応の動画が仕上がるのを待つ
   window.__shosa.result = { genkan: true, day: res.day, visit: V.n, ok: res.ok, total: res.total, score: res.score, maxScore: res.maxScore, best: res.best, pass: res.pass, sentOff: res.sentOff, rec: res.rec, newSeen: res.newSeen };
   showScreen('genkanEnd');
 }
@@ -345,11 +355,13 @@ function renderGkBook() {
   const WHO = { mother: en ? 'Mom' : 'お母さん', father: en ? 'Dad' : 'お父さん' };
   const have = GK_KEYS.filter(k => g.seen[k]).length;
   $('gkBookCount').innerHTML = `<b>${have}</b> / ${GK_KEYS.length}`;
+  const th = gkThumbs();
   $('gkBookList').innerHTML = GK_KEYS.map(k => {
     const S = GK_SHOUT[k], n = g.seen[k] || 0;
     if (!n) return `<div class="q"><span>${WHO[S.who]}</span><b>？？？</b><p>${en ? 'Not seen yet.' : 'まだ見ていない反応'}</p></div>`;
     const R = S.rule && GK_RULES.find(x => x.id === S.rule);
-    return `<div class="${S.joy ? 'joy' : ''}"><span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}${gkSrc(R, en)}` : PT(S.why)}</p></div>`;
+    const img = th[k] ? `<img src="${th[k]}" alt="" loading="lazy">` : '';
+    return `<div class="${S.joy ? 'joy' : ''}">${img}<span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}${gkSrc(R, en)}` : PT(S.why)}</p></div>`;
   }).join('');
 }
 function showPartyEnd(res) {
@@ -458,6 +470,7 @@ function setupMenus() {
     if (a === 'party') { goFull(); playParty(); }
     if (a === 'genkan') { goFull(); playGenkan('continue'); }
     if (a === 'genkanNext') { goFull(); playGenkan('next'); }
+    if (a === 'gkClip' && gkClip && gkClip.best) { gkClip.save(gkClip.best, `shosa-${gkClip.best.key}`); }
     if (a === 'gkDaily') { if (gkData().cleared >= 3) { goFull(); playGenkan('daily'); } }
     if (a === 'gkBook') { backTo = mode === 'result' ? 'genkanEnd' : 'title'; renderGkBook(); showScreen('gkBook'); }
     if (a === 'book') { backTo = mode === 'result' ? 'partyEnd' : 'title'; renderBook(); showScreen('book'); }

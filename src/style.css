@@ -475,7 +475,7 @@ body.touch #gk .vb kbd{display:none}
 #gk .gk-shout::before{content:"";position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(20,8,4,.0) 0deg 3.2deg,rgba(20,8,4,.78) 3.6deg 4.4deg,rgba(20,8,4,0) 4.8deg 9deg);-webkit-mask:radial-gradient(ellipse 34% 38% at 50% 45%,transparent 55%,#000 82%);mask:radial-gradient(ellipse 34% 38% at 50% 45%,transparent 55%,#000 82%)}
 #gk .gk-shout.joy::before{background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(255,236,150,0) 0deg 4deg,rgba(255,236,150,.7) 4.4deg 5.4deg,rgba(255,236,150,0) 5.8deg 11deg)}
 #gk .gk-shout.show{opacity:1;animation:gkshake .09s linear 6}
-#gk .gk-shout b{position:relative;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(46px,9vw,124px);line-height:1.05;text-align:center;max-width:92vw;color:#ff3b26;-webkit-text-stroke:16px #2a1608;paint-order:stroke fill;filter:drop-shadow(0 8px 0 #2a1608);transform:rotate(-5deg);animation:gkshout .3s cubic-bezier(.2,1.9,.4,1)}
+#gk .gk-shout b{position:relative;white-space:nowrap;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(46px,9vw,124px);line-height:1.05;text-align:center;max-width:92vw;color:#ff3b26;-webkit-text-stroke:16px #2a1608;paint-order:stroke fill;filter:drop-shadow(0 8px 0 #2a1608);transform:rotate(-5deg);animation:gkshout .3s cubic-bezier(.2,1.9,.4,1)}
 #gk .gk-shout.joy b{color:var(--yellow)}
 @keyframes gkshout{from{transform:rotate(-5deg) scale(3);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
 @keyframes gkshake{0%{transform:translate(0,0)}25%{transform:translate(6px,-4px)}50%{transform:translate(-5px,3px)}75%{transform:translate(4px,5px)}100%{transform:translate(0,0)}}
@@ -573,3 +573,8 @@ body.gk-wait #gk .gk-gaman{visibility:hidden}
 #genkanEnd .gk-road{margin:0 auto 2px;font-size:clamp(12px,1.4vw,16px)} #genkanEnd .gk-road small{width:auto;margin:0 6px 0 0}
 
 #title nav button.locked{opacity:.55;cursor:default}
+
+/* 図鑑の写真：ななめに貼った写真（ふち線だけ・角丸なし） */
+#gkBookList div img{display:block;width:100%;max-width:240px;aspect-ratio:16/9;object-fit:cover;border:3px solid var(--edge,#2a1608);transform:rotate(-1.5deg);margin:2px 0 6px;box-shadow:0 4px 0 rgba(20,8,4,.5)}
+#gkBookList div:nth-child(2n) img{transform:rotate(1.2deg)}
+#genkanEnd [data-act=gkClip].off{opacity:.45;pointer-events:none}
