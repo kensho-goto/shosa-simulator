@@ -4,7 +4,7 @@
 本編の会話や儀式の進行より先に、「近くで見ても、動かしても、人に見えるか」を詰めるために作りました。
 
 - 手元で開く：`npm start` → <http://127.0.0.1:8150/lab.html>
-- 公開ページ：<https://kensho-goto.github.io/shosa-simulator/lab.html>
+- 公開ページ：<https://shosa-simulator.asobiba-games.workers.dev/lab.html>
 - パソコン向けです（右に操作パネルが出ます）。スマホでも開けますが、パネルが画面の多くを隠します。
 - 短い動画：[`docs/lab/lab-demo.mp4`](lab/lab-demo.mp4)（69秒。歩く・止まる・お辞儀・持つ・置く・渡す・失敗と持ち直し）
 
