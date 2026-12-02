@@ -276,9 +276,19 @@ export function flattenBody(actor, look, tries = 0) {
       if (lum(P) < lum(D) && chroma < 45 && Math.abs(P[0] - D[0]) + Math.abs(P[1] - D[1]) + Math.abs(P[2] - D[2]) < 190) pal[k] = D.slice();
     }
   }
+  // 肌の印。まわりがほとんど服の所にある、小さな肌の点は服にもどす（茶色い服の胸に、だいだい色のしみが出ないように）
+  const N = S * S, sk = new Uint8Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += 4) sk[i] = (isSkin(b[j], b[j + 1], b[j + 2], ref, 85) || isSkin(b[j], b[j + 1], b[j + 2], leg, 70)) ? 1 : 0;
+  const I = new Uint32Array((S + 1) * (S + 1));   // 数え上げの表（四角の中の肌の数を、すぐ出す）
+  for (let y = 0; y < S; y++) { let row = 0; for (let x = 0; x < S; x++) { row += sk[y * S + x]; I[(y + 1) * (S + 1) + x + 1] = I[y * (S + 1) + x + 1] + row; } }
+  const RAD = 10, keepSkin = i => {
+    const x = i % S, y = (i / S) | 0, x0 = Math.max(0, x - RAD), x1 = Math.min(S, x + RAD + 1), y0 = Math.max(0, y - RAD), y1 = Math.min(S, y + RAD + 1);
+    const n = I[y1 * (S + 1) + x1] - I[y0 * (S + 1) + x1] - I[y1 * (S + 1) + x0] + I[y0 * (S + 1) + x0];
+    return n / ((x1 - x0) * (y1 - y0)) > 0.12;
+  };
   for (let j = 0; j < d.length; j += 4) {
     const r = b[j], g = b[j + 1], bl = b[j + 2];   // 肌もぼかした色で見分ける（まだらにしない）
-    if (isSkin(r, g, bl, ref, 85) || isSkin(r, g, bl, leg, 70)) { d[j] = sR; d[j + 1] = sG; d[j + 2] = sB; }
+    if (sk[j >> 2] && keepSkin(j >> 2)) { d[j] = sR; d[j + 1] = sG; d[j + 2] = sB; }
     else { const p = pal[near(b[j], b[j + 1], b[j + 2])]; d[j] = p[0]; d[j + 1] = p[1]; d[j + 2] = p[2]; }
     d[j + 3] = 255;
   }

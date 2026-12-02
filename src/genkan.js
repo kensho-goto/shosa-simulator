@@ -253,7 +253,7 @@ function gkHud(ctx) {
     verbs(list) {
       // 少し前に押したボタンが、新しい一覧にもあれば残す（話し終わりの短い間に押しても、なくさない）
       const keep = H.tapped && (list || []).some(v => v.id === H.tapped && !v.hold) ? H.tapped : null;
-      const box = q('.gk-verbs'); box.innerHTML = ''; H.held.clear(); H.tapped = keep; H.list = list || [];
+      const box = q('.gk-verbs'); box.innerHTML = ''; H.held.clear(); H.tapped = keep; H.list = list || []; box.classList.toggle('many', H.list.length >= 6);
       window.__shosa.gk && (window.__shosa.gk.verbs = H.list.map(v => v.id));
       for (const v of H.list) {
         const b = document.createElement('button'); b.className = 'vb' + (v.hold ? ' hold' : '');
@@ -1202,9 +1202,11 @@ export async function runGenkan(ctx, api) {
       await reactQ; st.phase = 'end'; H.verbs([]);
       const r0 = result();
       mother.lookAt(player); player.lookAt(mother);
-      ctx.shot([0.55, 1.32, -0.95], [-0.12, 1.05, 0.38], { fov: 42, speed: 3 });
+      // あいさつの時と同じ向き（2人とも入る）。上がったあとの主人公の頭が、カメラの前をふさがないように
+      const endCam = () => ctx.shot([-0.8, 1.62, -1.45], [-0.1, 1.0, 0.5], { fov: 46, speed: 3 });
+      endCam();
       await ctx.wait(0.5);
-      if (r0.miss === 0) await bigReact(mother, 'joyM');
+      if (r0.miss === 0) { await bigReact(mother, 'joyM'); endCam(); }
       if (r0.miss <= 1) await talk('mother', 'Come in, come in! My husband’s waiting in the back.', 'あらあら、さあ奥へどうぞ。主人が待ってるわ。', 2.2);
       else await talk('mother', '…Well. Come on in.', '……まあ、どうぞ奥へ。', 2.0);
       aside('(To be continued on the next visit…)', '（つづきは、次の訪問で……）', 1.8);

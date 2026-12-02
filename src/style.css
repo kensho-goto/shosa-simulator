@@ -616,3 +616,14 @@ body.toon #genkanEnd{background:radial-gradient(ellipse 70% 80% at 50% 50%,rgba(
   #geList{max-height:calc(100vh - 222px);margin:4px 0 2px}
 }
 #geList{-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent);padding-bottom:16px}
+
+/* ---- 玄関 v3-G：図鑑はどの札も同じ形・終わりの見出しは1行に・ボタンが多い時は1行に詰める ---- */
+#gkBookList{align-items:start}
+#gkBookList div img,#gkBookList div .ph{width:100%;max-width:240px;aspect-ratio:16/9;max-height:126px}
+#gkBookList div .ph{display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:3px dashed rgba(255,226,176,.35);margin:2px 0 6px;font-style:normal;font-family:"Dela Gothic One",sans-serif;font-size:40px;color:rgba(255,226,176,.4);-webkit-text-stroke:0}
+#gkBookList div:not(.q) .ph{border-style:solid;color:#ffd23a;background:rgba(20,8,4,.35)}
+#gkBookList p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#gkBookList p small.sr{display:none}
+#genkanEnd h2 small{display:block;font-size:.5em;color:#ffe2b0;margin-top:2px}
+#gk .gk-verbs.many{gap:4px 16px}
+#gk .gk-verbs.many .vb{font-size:clamp(15px,1.75vw,21px)}

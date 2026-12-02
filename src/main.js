@@ -262,6 +262,7 @@ async function playParty() {
 let gkDay = 0, gkLast = null, gkClip = null;
 // 図鑑の写真（小さな jpeg）。セーブとは別の場所に、この端末だけ
 const GK_THUMB = 'shosa.gkthumb';
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const gkThumbs = () => { try { return JSON.parse(localStorage.getItem(GK_THUMB) || '{}'); } catch (_) { return {}; } };
 const gkSnap = (k, img) => { try { const t = gkThumbs(); if (!t[k]) { t[k] = img; localStorage.setItem(GK_THUMB, JSON.stringify(t)); } } catch (_) { /* いっぱいなら、あきらめる */ } };
 const GK_LAST = GK_VISITS.length + 1;     // おまかせの日の番号
@@ -313,7 +314,7 @@ function showGenkanEnd(res) {
   const WHO = { mother: en ? 'Mom' : 'お母さん', father: en ? 'Dad' : 'お父さん' };
   const vName = V.daily ? `${PT(GK_DAILY.name)} ${todayKey()}` : V.free ? PT(GK_FREE.name) : (en ? `Visit ${V.n} “${PT(V.name)}”` : `訪問${V.n}「${PT(V.name)}」`);
   const dayWord = V.daily ? (en ? `Try ${res.day}` : `${res.day}回目`) : (en ? `Day ${res.day}` : `${res.day}日目`);
-  $('geTitle').textContent = en ? `${vName} · ${dayWord} — what they were really thinking` : `${vName}　${dayWord}　みんなの心の声`;
+  $('geTitle').innerHTML = en ? `${esc(vName)} · ${esc(dayWord)} <small>What they were really thinking</small>` : `${esc(vName)}　${esc(dayWord)}　<small>みんなの心の声</small>`;
   const stamp = res.sentOff ? (en ? 'SENT HOME…' : '追い返された……') : res.pass ? (en ? 'PASSED!' : '合格！') : (en ? 'TRY AGAIN' : 'もう一度');
   $('geStamp').textContent = stamp; $('geStamp').className = res.sentOff ? 'off' : res.pass ? 'pass' : 'fail';
   $('geScore').innerHTML = `<b>${res.ok}</b><span>/ ${res.total}</span><small>${en ? 'manners you got right (pass: miss 1 at most)' : 'できた作法（合格は、まちがい1つまで）'}</small><em>${en ? 'Grace' : '所作点'} <b>${res.score}</b> / ${res.maxScore}${res.best ? `　${en ? 'Beautiful' : '見事'} ×${res.best}` : ''}</em>`;
@@ -358,9 +359,9 @@ function renderGkBook() {
   const th = gkThumbs();
   $('gkBookList').innerHTML = GK_KEYS.map(k => {
     const S = GK_SHOUT[k], n = g.seen[k] || 0;
-    if (!n) return `<div class="q"><span>${WHO[S.who]}</span><b>？？？</b><p>${en ? 'Not seen yet.' : 'まだ見ていない反応'}</p></div>`;
+    if (!n) return `<div class="q"><i class="ph">？</i><span>${WHO[S.who]}</span><b>？？？</b><p>${en ? 'Not seen yet.' : 'まだ見ていない反応'}</p></div>`;
     const R = S.rule && GK_RULES.find(x => x.id === S.rule);
-    const img = th[k] ? `<img src="${th[k]}" alt="" loading="lazy">` : '';
+    const img = th[k] ? `<img src="${th[k]}" alt="" loading="lazy">` : `<i class="ph">${S.joy ? '♪' : '！'}</i>`;   // 写真がまだない時も、同じ大きさの枠
     return `<div class="${S.joy ? 'joy' : ''}">${img}<span>${WHO[S.who]}<small>×${n}</small></span><b>${PT(S.v[0])}</b><p>${R ? `<em>${PT(R.name)}</em>${PT(R.why)}${gkSrc(R, en)}` : PT(S.why)}</p></div>`;
   }).join('');
 }

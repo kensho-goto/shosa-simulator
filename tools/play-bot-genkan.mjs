@@ -111,7 +111,9 @@ async function playNaive(tag) {
   await until(() => window.__shosa.gk.momBow > 3, null, 15000);
   await hold('bow', () => window.__shosa.gk.myBow >= 9); await W(800);
   await tap('up');
+  const u = (await gk()).upto; if (u === 'up') return;   // 訪問1は上がったところで終わる
   if (!(await off())) { await until(() => window.__shosa.gk.phase === 'shoes' || window.__shosa.gk.sentOff, null, 20000); await tap('go'); }
+  if (u === 'shoes') return;
   if (!(await off())) { await until(() => window.__shosa.gk.phase === 'hall' || window.__shosa.gk.sentOff, null, 20000); await hold('walk', () => window.__shosa.gk.phase !== 'hall' || window.__shosa.gk.z >= 2.45 || window.__shosa.gk.sentOff); }
 }
 async function playFunny(tag) {
@@ -122,7 +124,9 @@ async function playFunny(tag) {
   await hold('talk', () => (window.__shosa.gk.talkT || 0) >= 2.8); await W(1500);
   await hold('rotL', () => Math.abs(Math.atan2(Math.sin(window.__shosa.gk.yaw || 0), Math.cos(window.__shosa.gk.yaw || 0))) > 2.6, 4000); await W(800); await shot(`${tag}-turned`);
   await tap('up');
+  const u = (await gk()).upto; if (u === 'up') return;
   if (!(await off())) { await until(() => window.__shosa.gk.phase === 'shoes' || window.__shosa.gk.sentOff, null, 20000); await tap('kneel'); await W(400); await tap('put'); }
+  if (u === 'shoes') return;
   if (!(await off())) { await until(() => window.__shosa.gk.phase === 'hall' || window.__shosa.gk.sentOff, null, 20000); await tap('slip'); await hold('walk', () => window.__shosa.gk.phase !== 'hall' || window.__shosa.gk.z >= 2.45 || window.__shosa.gk.sentOff); }
 }
 
