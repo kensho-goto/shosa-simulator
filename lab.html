@@ -31,14 +31,6 @@
   #msg { position:fixed; left:12px; bottom:12px; background:var(--shade); padding:8px 12px; font-size:14px; max-width:60vw; }
   #msg.no { color:var(--bad); }
   #toggle { position:fixed; right:12px; bottom:12px; z-index:2; }
-  #gate{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#2a2119 0%,#0b0907 75%)}
-  #gate[hidden]{display:none}
-  #gate>div{text-align:center;padding:24px 16px}
-  #gate h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:500;font-size:clamp(24px,5vw,36px);letter-spacing:.2em;margin:0 0 18px}
-  #gate p{margin:0 0 12px;font-size:14px;letter-spacing:.1em;opacity:.85}
-  #gate #gateMsg{color:var(--bad);min-height:1.4em;margin-top:8px}
-  #gate input{font:inherit;font-size:18px;width:min(260px,70vw);padding:10px 12px;text-align:center;color:var(--ink);background:rgba(0,0,0,.4);border:1px solid rgba(216,180,106,.6);outline:none}
-  #gate button{font-size:17px;letter-spacing:.3em;padding:10px 34px;color:#0b0907;background:var(--gold);border:0;margin-top:4px}
 </style>
 </head>
 <body>
@@ -96,14 +88,6 @@
   <div class="row" id="quality"><button data-q="high">きれい</button><button data-q="low">かるい</button></div>
 </div>
 <button id="toggle">パネル <kbd>P</kbd></button>
-<div id="gate" hidden><div>
-  <h1>人物の確認室</h1>
-  <p>合言葉を入れてください</p>
-  <input id="gateInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="合言葉">
-  <p id="gateMsg">&nbsp;</p>
-  <button id="gateBtn">はいる</button>
-</div></div>
-<script src="src/gate.js"></script>
 <script type="module" src="src/lab/lab.js"></script>
 </body>
 </html>
